@@ -1,0 +1,49 @@
+<Project>
+  <!-- Shared by MacDisplay.csproj (the mod) and boot/MacDisplay.Boot.csproj (the startup-hook copy).
+       Built with the .NET 8 SDK against the game's .NET 10 runtime assemblies to avoid CS1705. -->
+  <PropertyGroup>
+      <TargetFramework>net8.0</TargetFramework>
+      <RootNamespace>MacDisplay</RootNamespace>
+      <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+      <LangVersion>latest</LangVersion>
+      <Nullable>disable</Nullable>
+      <ImplicitUsings>disable</ImplicitUsings>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <Version>1.0.0</Version>
+      <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+      <GenerateDependencyFile>false</GenerateDependencyFile>
+      <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+      <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+      <NoWarn>$(NoWarn);CS1701;CS1702</NoWarn>
+      <VSPath Condition="'$(VSPath)' == ''">/Applications/Vintage Story.app</VSPath>
+      <NetRuntime Condition="'$(NetRuntime)' == ''">/usr/local/share/dotnet/shared/Microsoft.NETCore.App/10.0.7</NetRuntime>
+    </PropertyGroup>
+  <ItemGroup>
+      <Reference Include="$(NetRuntime)/System.Runtime.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Private.CoreLib.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Collections.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Linq.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Runtime.InteropServices.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Reflection.Emit.dll" Private="false" />
+    <Reference Include="$(NetRuntime)/System.Reflection.Emit.ILGeneration.dll" Private="false" />
+    <Reference Include="$(NetRuntime)/System.Reflection.Primitives.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Text.Json.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Memory.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Diagnostics.Process.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Text.RegularExpressions.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.ComponentModel.Primitives.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/netstandard.dll" Private="false" />
+      <Reference Include="$(VSPath)/VintagestoryAPI.dll" Private="false" />
+      <Reference Include="$(VSPath)/VintagestoryLib.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/0Harmony.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Windowing.Desktop.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Windowing.Common.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Windowing.GraphicsLibraryFramework.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Mathematics.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Graphics.dll" Private="false" />
+      <Reference Include="$(VSPath)/Lib/OpenTK.Core.dll" Private="false" />
+    </ItemGroup>
+  <PropertyGroup Condition="'$(DebugAids)' == '1'">
+    <DefineConstants>$(DefineConstants);DEBUG_AIDS</DefineConstants>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,60 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace MacDisplay
+{
+    /// <summary>
+    /// Per-computer settings, stored in &lt;data&gt;/MacDisplay/settings.json. Deliberately outside ModConfig,
+    /// which modpack sync tools often copy between computers.
+    /// </summary>
+    public class Settings
+    {
+        /// <summary>
+        /// What the game's "Fullscreen" window mode (and F11) does: "borderless" (covers the whole panel, notch
+        /// strips included) or "native" (macOS fullscreen Space; macOS keeps that below the notch).
+        /// </summary>
+        public string FullscreenStyle { get; set; } = "borderless";
+        /// <summary>Borderless and exclusive fullscreen extend into the strips beside the notch.</summary>
+        public bool UseNotchArea { get; set; } = true;
+        /// <summary>Move top-anchored HUD and dialogs below the notch when the picture covers it.</summary>
+        public bool HudBelowNotch { get; set; } = true;
+        /// <summary>How far to push dialogs down, in points. -1 = automatic: the notch's height on a display with
+        /// a notch (only dialogs in line with the notch move), nothing elsewhere. 0 or more = this much; on a
+        /// display without a notch it then applies across the whole top edge.</summary>
+        public int TopPaddingPt { get; set; } = -1;
+        /// <summary>Render at the panel's real pixel density (needs the boot layer).</summary>
+        public bool Retina { get; set; } = true;
+        /// <summary>Display mode for "Fullscreen + Always on top" (true exclusive fullscreen), "WxH@Hz". Empty = largest.</summary>
+        public string ExclusiveMode { get; set; } = "";
+        /// <summary>The user asked for the boot layer; re-applied after a game update resets it.</summary>
+        public bool BootWanted { get; set; }
+        /// <summary>Allow Retina on game versions newer than this mod was tested on (no UI; edit the file).</summary>
+        public bool AllowUntestedGameVersion { get; set; }
+
+        static readonly JsonSerializerOptions Opts = new JsonSerializerOptions { WriteIndented = true };
+
+        public static string Dir(string dataPath) => Path.Combine(dataPath, "MacDisplay");
+
+        public static Settings Load(string dataPath)
+        {
+            try
+            {
+                string p = Path.Combine(Dir(dataPath), "settings.json");
+                if (File.Exists(p)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(p)) ?? new Settings();
+            }
+            catch (Exception e) { Core.Log("Couldn't read settings, using defaults: " + e.Message); }
+            return new Settings();
+        }
+
+        public void Save(string dataPath)
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir(dataPath));
+                File.WriteAllText(Path.Combine(Dir(dataPath), "settings.json"), JsonSerializer.Serialize(this, Opts));
+            }
+            catch (Exception e) { Core.Log("Couldn't save settings: " + e.Message); }
+        }
+    }
+}

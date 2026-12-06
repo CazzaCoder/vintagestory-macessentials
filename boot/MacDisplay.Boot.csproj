@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Same sources, different assembly name: the copy that runs as a .NET startup hook. -->
+  <PropertyGroup>
+    <AssemblyName>MacDisplay.Boot</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/**/*.cs" />
+  </ItemGroup>
+</Project>

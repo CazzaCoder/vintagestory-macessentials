@@ -1,0 +1,7 @@
+bin/
+obj/
+boot/bin/
+boot/obj/
+dist/
+.DS_Store
+*.user

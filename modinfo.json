@@ -1,0 +1,12 @@
+{
+  "type": "code",
+  "modid": "macdisplay",
+  "name": "Mac Display",
+  "version": "0.9.2",
+  "description": "Beta. Apple Silicon Macs only; does nothing on Windows, Linux or Intel Macs. Fullscreen that uses the whole display including the notch strips, with the HUD kept below the notch; doesn't minimise when you Cmd-Tab; windowed, macOS fullscreen Space or exclusive at a chosen resolution; optional Retina rendering with a render-resolution picker. Settings: Ctrl+F10 or .macdisplay.",
+  "authors": [ "_Cazza_" ],
+  "side": "Client",
+  "requiredOnClient": false,
+  "requiredOnServer": false,
+  "dependencies": { "game": "1.22.0" }
+}

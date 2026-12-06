@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The mod DLL. Embeds the boot copy (built first by build.sh) so the in-game installer can write it out. -->
+  <PropertyGroup>
+    <AssemblyName>MacDisplay</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="boot/bin/MacDisplay.Boot.dll" LogicalName="MacDisplay.Boot.dll" />
+  </ItemGroup>
+</Project>
