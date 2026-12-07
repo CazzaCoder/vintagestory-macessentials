@@ -39,7 +39,7 @@ namespace MacDisplay
 
             var c = capi.Gui.CreateCompo("macdisplay-settings", dlg)
                 .AddShadedDialogBG(bg)
-                .AddDialogTitleBar("Mac Display", () => TryClose())
+                .AddDialogTitleBar("Mac Essentials", () => TryClose())
                 .BeginChildElements(bg);
 
             c.AddDynamicText(Status(), dim, ElementBounds.Fixed(0, y, labelW + ctrlW + 10, 80), "status");
@@ -132,6 +132,18 @@ namespace MacDisplay
                 dim, ElementBounds.Fixed(0, y, labelW + ctrlW + 10, 40));
             y += 48;
 
+            c.AddStaticText("Performance and fixes", CairoFont.WhiteSmallishText(), ElementBounds.Fixed(0, y, labelW + ctrlW + 10, 30));
+            y += 36;
+            c.AddStaticText("Faster chunk loading", font, Label());
+            c.AddSwitch(on => { S.FastChunkUploads = on; Save(); }, Ctrl(30), "chunkup");
+            y += rowH;
+            c.AddStaticText("Faster animated creatures", font, Label());
+            c.AddSwitch(on => { S.FastUniformUploads = on; Save(); }, Ctrl(30), "uboup");
+            y += rowH;
+            c.AddStaticText("Repair shaders macOS rejects", font, Label());
+            c.AddSwitch(on => { S.FixShaders = on; Save(); ShaderRepair.Reload(); }, Ctrl(30), "shaders");
+            y += rowH + 6;
+
             bool installed = Installer.IsInstalled;
             c.AddSmallButton(installed ? "Remove boot layer" : "Install boot layer", () =>
             {
@@ -150,6 +162,9 @@ namespace MacDisplay
             SingleComposer.GetSwitch("notch").On = S.UseNotchArea;
             SingleComposer.GetSwitch("hud").On = S.HudBelowNotch;
             SingleComposer.GetSwitch("retina").On = S.Retina;
+            SingleComposer.GetSwitch("chunkup").On = S.FastChunkUploads;
+            SingleComposer.GetSwitch("uboup").On = S.FastUniformUploads;
+            SingleComposer.GetSwitch("shaders").On = S.FixShaders;
             var pad = SingleComposer.GetSlider("padding");
             pad.OnSliderTooltip = PaddingText;
             pad.OnSliderRestingText = PaddingText;

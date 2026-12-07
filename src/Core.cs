@@ -76,7 +76,7 @@ namespace MacDisplay
             {
                 var logger = ScreenManager.Platform?.Logger;
                 // msg goes in as an argument: braces in it would otherwise break the format string
-                if (logger != null) { logger.Notification("[MacDisplay] {0}", msg); return; }
+                if (logger != null) { logger.Notification("[MacEssentials] {0}", msg); return; }
             }
             catch { }
             try

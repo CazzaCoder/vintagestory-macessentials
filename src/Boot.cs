@@ -51,12 +51,13 @@ namespace MacDisplay
             string mods = Path.Combine(data, "Mods");
             bool disabled = File.Exists(Path.Combine(Settings.Dir(data), "disabled"));
             bool modPresent = Directory.Exists(mods) && Directory.EnumerateFiles(mods)
-                .Any(f => Path.GetFileName(f).StartsWith("macdisplay", StringComparison.OrdinalIgnoreCase));
+                .Any(f => Path.GetFileName(f).StartsWith("macessentials", StringComparison.OrdinalIgnoreCase)
+                       || Path.GetFileName(f).StartsWith("macdisplay", StringComparison.OrdinalIgnoreCase)); // zip name before 0.10
             if (disabled || !modPresent || DebugCapture.VanillaMode)
             {
                 Core.S = new Settings { Retina = false };
                 Core.Log(disabled ? "Boot layer disabled by the 'disabled' file; keeping the GL surface at 1x."
-                                  : "Mac Display mod not in " + mods + "; boot layer only keeps the GL surface at 1x.");
+                                  : "Mac Essentials mod not in " + mods + "; boot layer only keeps the GL surface at 1x.");
                 SafeOnly();
                 return;
             }

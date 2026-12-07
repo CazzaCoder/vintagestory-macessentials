@@ -29,6 +29,12 @@ namespace MacDisplay
         public string ExclusiveMode { get; set; } = "";
         /// <summary>The user asked for the boot layer; re-applied after a game update resets it.</summary>
         public bool BootWanted { get; set; }
+        /// <summary>Repair shaders that Apple's stricter OpenGL refuses to link (see ShaderRepair).</summary>
+        public bool FixShaders { get; set; } = true;
+        /// <summary>Replace whole uniform buffers instead of patching them in place (see Uploads).</summary>
+        public bool FastUniformUploads { get; set; } = true;
+        /// <summary>Write new chunk meshes straight into the pooled buffers (see Uploads).</summary>
+        public bool FastChunkUploads { get; set; } = true;
         /// <summary>Allow Retina on game versions newer than this mod was tested on (no UI; edit the file).</summary>
         public bool AllowUntestedGameVersion { get; set; }
 

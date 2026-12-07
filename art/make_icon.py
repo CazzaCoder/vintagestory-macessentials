@@ -69,4 +69,7 @@ d.rounded_rectangle((int(S * .42), by1 + int(S * .015), int(S * .58), by1 + int(
 out = sys.argv[1] if len(sys.argv) > 1 else 'modicon.png'
 img.resize((512, 512), Image.LANCZOS).save(out)
 img.resize((128, 128), Image.LANCZOS).save(out.replace('.png', '-128.png'))
+# mod site card logo: uploaded as a screenshot, must be 480x480 or 480x320; square corners (no transparency)
+card = Image.new('RGBA', (S, S), (52, 40, 30, 255)); card.alpha_composite(img)
+card.convert('RGB').resize((480, 480), Image.LANCZOS).save(out.replace('modicon.png', '../docs/logo-480.png') if out.endswith('modicon.png') else out.replace('.png', '-480.png'))
 print('wrote', out)

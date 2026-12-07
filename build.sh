@@ -8,7 +8,9 @@ AIDS="-p:DebugAids=${DEBUG_AIDS:-0}"
 VERSION=$(python3 -c "import json;print(json.load(open('modinfo.json'))['version'])")
 "$DOTNET" build boot/MacDisplay.Boot.csproj -c Release -o boot/bin -p:Version="$VERSION" $AIDS -nologo -v q
 "$DOTNET" build MacDisplay.csproj -c Release -o bin -p:Version="$VERSION" $AIDS -nologo -v q
-mkdir -p dist
-rm -f "dist/macdisplay_$VERSION.zip"
-zip -j -q "dist/macdisplay_$VERSION.zip" modinfo.json bin/MacDisplay.dll art/modicon.png
-echo "Built dist/macdisplay_$VERSION.zip${DEBUG_AIDS:+ (WITH DEBUG AIDS, not for release)}"
+OUT=dist; [ "${DEBUG_AIDS:-0}" = 1 ] && OUT=dist/debug  # test builds never overwrite the release zip
+mkdir -p "$OUT"
+rm -f "$OUT/macessentials_$VERSION.zip"
+zip -j -q "$OUT/macessentials_$VERSION.zip" modinfo.json bin/MacDisplay.dll art/modicon.png
+[ "$OUT" = dist/debug ] && cp boot/bin/MacDisplay.Boot.dll "$OUT/"
+echo "Built $OUT/macessentials_$VERSION.zip${DEBUG_AIDS:+ (WITH DEBUG AIDS, not for release)}"

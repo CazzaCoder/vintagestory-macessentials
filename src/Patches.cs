@@ -128,6 +128,8 @@ namespace MacDisplay
             }
             Core.Log($"Transpiled {gs} GUI layout methods to use the effective GUI scale");
             DebugCapture.PatchDebug(H); // test aids only; empty in release builds
+            ShaderRepair.Apply(H); // Apple's GL rejects three vanilla shaders that other drivers accept
+            Uploads.Apply(H); // Apple's GL stalls on in-place buffer updates; chunk streaming and animated entities hit that
             CreditsFix.Apply(H); // vanilla bug at high GUI scales, hit at Retina: the credits list is one over-tall texture
 
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Window_Resize"),

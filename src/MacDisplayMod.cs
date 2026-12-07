@@ -44,7 +44,7 @@ namespace MacDisplay
             }
             catch (Exception e)
             {
-                api.Logger.Error("[MacDisplay] Couldn't start: {0}", e);
+                api.Logger.Error("[MacEssentials] Couldn't start: {0}", e);
             }
         }
 

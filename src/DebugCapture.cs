@@ -67,7 +67,7 @@ namespace MacDisplay
             if (inside != null) inside.Add(clock.Elapsed.TotalMilliseconds - curStart);
         }
 
-        // "turn <right degrees> [pitch degrees, + is up]", or "turn =<yaw> ..." for an absolute yaw. Sets the angles directly: the game skips mouse look while the window isn't focused.
+        // "turn <right degrees> [pitch degrees, + is down]", or "turn =<yaw> ..." for an absolute yaw. Sets the angles directly: the game skips mouse look while the window isn't focused.
         static void Turn(string arg)
         {
             var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -81,11 +81,48 @@ namespace MacDisplay
             World.Api.Input.MouseYaw = yaw; World.Api.Input.MousePitch = pitch;
             Core.Log($"Turned to yaw {yaw * Vintagestory.API.MathTools.GameMath.RAD2DEG:0} pitch {(pitch - Vintagestory.API.MathTools.GameMath.PI) * Vintagestory.API.MathTools.GameMath.RAD2DEG:0} at ={ep.Pos.X:0.00} ={ep.Pos.Y:0.00} ={ep.Pos.Z:0.00}");
         }
-        static void StartFps(string label) { fpsLabel = label; intervals = new(); inside = new(); lastStart = -1; }
+        static void StartFps(string label) { fpsLabel = label; intervals = new(); inside = new(); lastStart = -1; uploads = new(); }
+
+        // ---- mesh upload stats (UpdateMesh), per calling method, while an fps phase runs
+        class UpStat { public int Calls, Offset0; public double Ms; public long Bytes; public string Kind; }
+        static System.Collections.Generic.Dictionary<string, UpStat> uploads;
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vintagestory.API.Client.MeshRef, string> meshKinds = new();
+        static void AllocPostfix(Vintagestory.API.Client.MeshRef __result, int xyzSize, int indicesSize, bool staticDraw)
+        {
+            try { if (__result != null) meshKinds.AddOrUpdate(__result, (staticDraw ? "static " : "dynamic ") + (xyzSize / 1024) + "k/" + (indicesSize / 1024) + "k"); } catch { }
+        }
+        static void UpdatePrefix(out long __state) { __state = uploads != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0; }
+        static void UboPostfix(long __state, int size)
+        {
+            if (__state == 0 || uploads == null) return;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - __state) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (!uploads.TryGetValue("UBO.Update", out var u)) uploads["UBO.Update"] = u = new UpStat();
+            u.Calls++; u.Ms += ms; u.Bytes += size;
+        }
+        static void UpdatePostfix(long __state, Vintagestory.API.Client.MeshRef modelRef, Vintagestory.API.Client.MeshData data)
+        {
+            if (__state == 0 || uploads == null) return;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - __state) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            string who = "?";
+            var st = new System.Diagnostics.StackTrace(1, false);
+            for (int i = 0; i < st.FrameCount; i++)
+            {
+                var m = st.GetFrame(i).GetMethod(); var t = m?.DeclaringType;
+                if (t == null || t.Name == "ClientPlatformWindows" || t.Name == "RenderAPIBase" || m.Name.Contains("UpdateMesh")) continue;
+                while (t.DeclaringType != null && (t.Name.StartsWith("<") || t.Name.Contains("DisplayClass"))) t = t.DeclaringType;
+                who = t.Name + "." + m.Name; break;
+            }
+            if (!uploads.TryGetValue(who, out var u)) uploads[who] = u = new UpStat();
+            u.Calls++; u.Ms += ms;
+            if (data.XyzOffset == 0 && data.IndicesOffset == 0) u.Offset0++;
+            u.Bytes += 4L * (data.XyzCount + data.IndicesCount + data.UvCount) + data.RgbaCount + 4L * (data.CustomFloats?.Count ?? 0) + (data.CustomBytes?.Count ?? 0) + 4L * (data.CustomInts?.Count ?? 0);
+            if (u.Kind == null && meshKinds.TryGetValue(modelRef, out var k)) u.Kind = k;
+        }
 
         static void EndFps()
         {
             var iv = intervals; var ins = inside; intervals = null; inside = null;
+            var up = uploads; uploads = null;
             if (iv == null || iv.Count < 5) { Core.Log($"PERF [{fpsLabel}] too few frames"); return; }
             iv.Sort(); ins.Sort();
             double P(System.Collections.Generic.List<double> l, double q) => l[Math.Min(l.Count - 1, (int)(q * l.Count))];
@@ -97,6 +134,15 @@ namespace MacDisplay
                      $"in render callback ms avg {insSum / ins.Count:0.00} p50 {P(ins, .5):0.00}; " +
                      $"render {(int)(fb.X * Vintagestory.Client.NoObf.ClientSettings.SSAA)}x{(int)(fb.Y * Vintagestory.Client.NoObf.ClientSettings.SSAA)}, " +
                      $"view {Vintagestory.Client.NoObf.ClientSettings.ViewDistance}, {Core.Describe()}");
+            if (up != null)
+            {
+                double tot = 0; foreach (var u in up.Values) tot += u.Ms;
+                Core.Log($"UPLOADS [{fpsLabel}] modes: chunks {(Core.S.FastChunkUploads ? "unsync" : "vanilla")}, uniforms {(Core.S.FastUniformUploads ? "orphan" : "vanilla")}, shaders repaired {ShaderRepair.Repaired}");
+                Core.Log($"UPLOADS [{fpsLabel}] UpdateMesh+UBO total {tot / iv.Count:0.000} ms/frame ({100 * tot / sum:0.0}% of frame time)");
+                foreach (var kv in System.Linq.Enumerable.OrderByDescending(up, x => x.Value.Ms))
+                    Core.Log($"UPLOADS [{fpsLabel}]   {kv.Key}: {kv.Value.Calls / (double)iv.Count:0.0} calls/frame, {kv.Value.Ms / iv.Count:0.000} ms/frame, " +
+                             $"{kv.Value.Bytes / iv.Count / 1024.0:0.0} KB/frame, offset0 {kv.Value.Offset0}/{kv.Value.Calls}, mesh {kv.Value.Kind ?? "(made before tracking)"}");
+            }
         }
 
         /// <summary>
@@ -278,6 +324,13 @@ namespace MacDisplay
         {
             var m = HarmonyLib.AccessTools.Method(typeof(Vintagestory.Client.ScreenManager), "ConnectToSingleplayer");
             if (m != null) h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(WorldgenPrefix)));
+            var cpw = typeof(Vintagestory.Client.NoObf.ClientPlatformWindows);
+            var um = HarmonyLib.AccessTools.Method(cpw, "UpdateMesh");
+            if (um != null) h.Patch(um, prefix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(UpdatePrefix)) { priority = HarmonyLib.Priority.First }, postfix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(UpdatePostfix)));
+            var ub = HarmonyLib.AccessTools.Method(typeof(Vintagestory.Client.NoObf.UBO), "Update", new[] { typeof(object), typeof(int), typeof(int) });
+            if (ub != null) h.Patch(ub, prefix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(UpdatePrefix)) { priority = HarmonyLib.Priority.First }, postfix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(UboPostfix)));
+            var am = HarmonyLib.AccessTools.Method(cpw, "AllocateEmptyMesh");
+            if (am != null) h.Patch(am, postfix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(AllocPostfix)));
         }
 
         static void WorldgenPrefix(Vintagestory.Common.StartServerArgs serverargs)

@@ -1,20 +1,26 @@
-# Mac Display (beta)
+# Mac Essentials (beta): mod page
 
-Paste-ready text for the mod page on mods.vintagestory.at. Upload `dist/macdisplay_0.9.2.zip` (built with plain `./build.sh`, never with `DEBUG_AIDS=1`).
+Paste-ready text for the existing page on mods.vintagestory.at (currently titled "MacDisplay", mod ID `macdisplay`, asset 84158). Upload `dist/macessentials_0.10.0.zip` as a new release on that page; the mod ID inside is still `macdisplay`, so the site accepts it as an update. Build it with plain `./build.sh`, never with `DEBUG_AIDS=1`.
 
-- **Summary** (the short line under the title): Proper fullscreen, notch support and Retina for Vintage Story on Apple Silicon Macs. Does nothing on Windows, Linux or Intel Macs.
-- **Tags:** Utility, Graphics, QOL (pick whichever of these the site offers). Side: Client. Game version: 1.22.x.
-- **Release changelog for 0.9.2:** First public release (beta). If 0.9.1 is already up, upload 0.9.2 as an update with: "Adds the mod icon; fixes mod log lines that contained curly braces."
-- **Images:** `docs/before-after.png` (or the two halves, `docs/before-after-before.png` / `-after.png`), `docs/screenshot-retina.jpg`, `docs/screenshot-settings.jpg`. Logo: `art/modicon.png`.
-- **Source link:** https://github.com/CazzaCoder/vintagestory-macdisplay
+**Page settings to change:**
+- **Name:** Mac Essentials
+- **URL alias:** `macessentials` (optional; the old `/macdisplay` link stops working if you change it, but `/show/mod/84158` always works)
+- **Summary** (the short line under the title): Fullscreen, notch, Retina and performance fixes for Vintage Story on Apple Silicon Macs. Does nothing on Windows, Linux or Intel Macs.
+- **Tags:** Graphics, Accessibility (as now), plus Utility / QOL / Performance if the site offers them. Side: Client. Game version: 1.22.x.
+- **Logo:** `docs/logo-480.png` (480x480; upload it as a screenshot, then pick it as the logo).
+- **Screenshots:** `docs/before-after.png` (or the halves `docs/before-after-before.png` and `-after.png`), `docs/screenshot-retina.jpg`, `docs/screenshot-settings.jpg`. All fit within 1920x1080.
+- **Source link:** https://github.com/CazzaCoder/vintagestory-macessentials
+
+**Release changelog for 0.10.0:**
+> Renamed to Mac Essentials (same mod ID, settings carry over). New: faster animated creatures and chunk loading on Apple's OpenGL (80 → 116 fps in a CPU-bound test on an M4 Pro), and repairs for three game shaders macOS refuses to load, which also stops an OpenGL error being logged every frame. Each fix has a switch under Ctrl+F10 → Performance and fixes. The chat command is now `.macessentials` (`.macdisplay` still works).
 
 ---
 
-**Better fullscreen, the notch and Retina for Vintage Story on Apple Silicon Macs.**
+**Fixes and speed-ups for Vintage Story on Apple Silicon Macs: proper fullscreen, the notch, Retina, and faster rendering on Apple's OpenGL.**
 
-Apple Silicon Macs only. On Windows, Linux and Intel Macs the mod loads and does nothing, so it's safe in a shared modpack.
+Apple Silicon Macs only. On Windows, Linux and Intel Macs the mod loads and does nothing, so it's safe in a shared modpack. (Called Mac Display up to 0.9.2.)
 
-## What it fixes
+## Display
 
 The game's normal "Fullscreen" on a Mac switches the display to a low resolution (1920x1200 on a 16" MacBook Pro), so the picture is blurry, stops below the notch, and the game minimises whenever you Cmd-Tab away.
 
@@ -25,15 +31,32 @@ With this mod:
 - **F11 and Settings → Window mode behave like a normal Mac game:** windowed (a normal resizable Mac window), fullscreen (borderless, whole display), or a macOS fullscreen Space if you prefer. "Fullscreen + Always on top" becomes true exclusive fullscreen at a resolution you pick, and it doesn't minimise either.
 - **Retina rendering (optional):** draws at the panel's real resolution, e.g. 3456x2234 instead of 1728x1117. A render-resolution picker lets you trade sharpness for frame rate. Menus, settings and world creation screens are laid out correctly at Retina.
 - **External displays:** the mod reads the notch from whichever display the game is on, so a monitor without a notch gets no padding. A "Notch padding" slider lets you set your own amount (Auto, or 0–80 pt).
-- **Small vanilla fixes:** the windowed game no longer grows taller by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (which doesn't exist on macOS and only causes errors) is switched off.
+
+## Performance
+
+macOS runs OpenGL on top of Metal, and Apple's driver stalls in places where Windows and Linux drivers don't. The mod works around the biggest ones:
+
+- **Faster animated creatures.** Every animated creature updates the same GPU buffer right before it's drawn, and on a Mac each of those updates made the driver stop and wait. The mod replaces the buffer whole instead, which the driver handles without waiting.
+- **Faster chunk loading.** New terrain is written straight into the chunk buffers, the way the game already does on Windows and Linux, instead of through a call that stalls on macOS. This mostly helps the stutter while terrain streams in.
+- **Shaders macOS rejects.** Apple's OpenGL refuses three of the game's shaders (aurora, a sun and moon shader with SSAO on, and the mechanical-power gears) that other drivers accept, and the game then logs an OpenGL error every frame. The mod patches and loads them. This works for other mods' shaders too.
+
+Measured on a 16" MacBook Pro (M4 Pro), view distance 256, standing near animals:
+- at 1728x1117 render resolution: 80 → 116 fps;
+- at native 3456x2234: 44 → 51.5 fps.
+
+Your gain depends on your Mac, settings, mods and how many creatures are around. Each fix can be switched off under Ctrl+F10 → Performance and fixes.
+
+## Small vanilla fixes
+
+The windowed game no longer grows taller by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (which doesn't exist on macOS and only causes errors) is switched off.
 
 ## Settings
 
-In a world, press **Ctrl+F10** or type `.macdisplay`. Settings are stored per computer in `VintagestoryData/MacDisplay/settings.json`.
+In a world, press **Ctrl+F10** or type `.macessentials`. Settings are stored per computer in `VintagestoryData/MacDisplay/settings.json` (the folder keeps the mod's old name).
 
 ## Retina and the "boot layer"
 
-Window modes and the notch work as soon as the mod is installed (from the moment a world loads). Retina rendering, and starting straight into the right mode, need a small piece that runs when the game starts, before any mod normally can:
+Window modes, the notch and the performance fixes work as soon as the mod is installed (from the moment a world loads). Retina rendering, and starting straight into the right mode, need a small piece that runs when the game starts, before any mod normally can:
 
 1. In a world, press Ctrl+F10 and click **Install boot layer**, then restart the game.
 2. macOS may ask you to allow Vintage Story to modify apps (System Settings → Privacy & Security → App Management).
@@ -52,7 +75,8 @@ Tested on one Mac: 16" MacBook Pro (M4 Pro, notch), macOS 27, game 1.22.7, built
 - Macs without a notch, the 14" MacBook Pro, MacBook Air, desktop Macs
 - external displays and more than one display
 - display scaling other than the default ("More Space" etc.)
+- large modpacks (the speed-ups were measured with no other mods)
 
-If something looks wrong, please report it with your Mac model, macOS version, display setup, and `VintagestoryData/Logs/client-main.log` (lines with `[MacDisplay]`) plus `VintagestoryData/MacDisplay/boot.log` if you installed the boot layer.
+If something looks wrong, please report it with your Mac model, macOS version, display setup, and `VintagestoryData/Logs/client-main.log` (lines with `[MacEssentials]`) plus `VintagestoryData/MacDisplay/boot.log` if you installed the boot layer.
 
 Client-side only; not needed on servers.
