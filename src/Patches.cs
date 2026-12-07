@@ -67,6 +67,7 @@ namespace MacDisplay
                           postfix: new HarmonyMethod(typeof(Patches), nameof(WindowCtorPostfix)));
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Start"),
                 postfix: new HarmonyMethod(typeof(Patches), nameof(PlatformStartPostfix)));
+            DebugCapture.PatchEarly(H); // debug builds only: test runs start offline
         }
 
         /// <summary>
@@ -131,6 +132,7 @@ namespace MacDisplay
             ShaderRepair.Apply(H); // Apple's GL rejects three vanilla shaders that other drivers accept
             Uploads.Apply(H); // Apple's GL stalls on in-place buffer updates; chunk streaming and animated entities hit that
             CreditsFix.Apply(H); // vanilla bug at high GUI scales, hit at Retina: the credits list is one over-tall texture
+            ImGuiFix.Apply(H); // VSImGui (Config lib) clips its windows in points; at Retina the framebuffer is pixels
 
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Window_Resize"),
                 prefix: new HarmonyMethod(typeof(Patches), nameof(ResizePrefix)));

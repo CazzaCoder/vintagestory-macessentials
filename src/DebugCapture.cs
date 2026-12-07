@@ -14,6 +14,7 @@ namespace MacDisplay
         public static void FrameStart() { }
         public static void FrameEnd() { }
         public static void PatchDebug(HarmonyLib.Harmony h) { }
+        public static void PatchEarly(HarmonyLib.Harmony h) { }
         public static bool VanillaMode => false;
         public static void AttachVanilla(Vintagestory.API.Client.ICoreClientAPI api) { }
     }
@@ -130,14 +131,14 @@ namespace MacDisplay
             double insSum = 0; foreach (var v in ins) insSum += v;
             var fb = Core.Window.FramebufferSize;
             Core.Log($"PERF [{fpsLabel}] frames {iv.Count}, avg {1000.0 * iv.Count / sum:0.0} fps, " +
-                     $"frame ms p50 {P(iv, .5):0.00} p90 {P(iv, .9):0.00} p99 {P(iv, .99):0.00}; " +
+                     $"frame ms p50 {P(iv, .5):0.00} p90 {P(iv, .9):0.00} p99 {P(iv, .99):0.00} max {iv[iv.Count - 1]:0.0}, >50ms {System.Linq.Enumerable.Count(iv, x => x > 50)}; " +
                      $"in render callback ms avg {insSum / ins.Count:0.00} p50 {P(ins, .5):0.00}; " +
                      $"render {(int)(fb.X * Vintagestory.Client.NoObf.ClientSettings.SSAA)}x{(int)(fb.Y * Vintagestory.Client.NoObf.ClientSettings.SSAA)}, " +
                      $"view {Vintagestory.Client.NoObf.ClientSettings.ViewDistance}, {Core.Describe()}");
             if (up != null)
             {
                 double tot = 0; foreach (var u in up.Values) tot += u.Ms;
-                Core.Log($"UPLOADS [{fpsLabel}] modes: chunks {(Core.S.FastChunkUploads ? "unsync" : "vanilla")}, uniforms {(Core.S.FastUniformUploads ? "orphan" : "vanilla")}, shaders repaired {ShaderRepair.Repaired}");
+                Core.Log($"UPLOADS [{fpsLabel}] modes: chunks {(Core.S.FastChunkUploads ? "unsync" : "vanilla")}, uniforms {(Core.S.FastUniformUploads ? "orphan" : "vanilla")}, shaders repaired {ShaderRepair.Repaired}, trimmed {ShaderTrim.Trimmed}");
                 Core.Log($"UPLOADS [{fpsLabel}] UpdateMesh+UBO total {tot / iv.Count:0.000} ms/frame ({100 * tot / sum:0.0}% of frame time)");
                 foreach (var kv in System.Linq.Enumerable.OrderByDescending(up, x => x.Value.Ms))
                     Core.Log($"UPLOADS [{fpsLabel}]   {kv.Key}: {kv.Value.Calls / (double)iv.Count:0.0} calls/frame, {kv.Value.Ms / iv.Count:0.000} ms/frame, " +
@@ -290,6 +291,70 @@ namespace MacDisplay
                         case "close": World.CloseDialog(); break;
                         case "capture": Capture(arg); break;
                         case "state": LogState(arg); break;
+                        case "trim": Core.S.TrimChunkShaders = arg == "1"; ShaderRepair.Reload(); break; // A/B the shader trim in one session
+                        case "click":
+                            {
+                                // click <switch>: what a mouse click on a switch of the open Mac Essentials dialog does (e.g. "click trim")
+                                var dlg = (Vintagestory.API.Client.GuiDialog)typeof(World).GetField("dialog", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                                if (dlg == null || !dlg.IsOpened()) { Core.Log("Click: the dialog isn't open"); break; }
+                                var sw = Vintagestory.API.Client.GuiComposerHelpers.GetSwitch(dlg.SingleComposer, arg);
+                                bool before = sw.On;
+                                sw.OnMouseDownOnElement(World.Api, new Vintagestory.API.Client.MouseEvent((int)sw.Bounds.absX + 2, (int)sw.Bounds.absY + 2, Vintagestory.API.Common.EnumMouseButton.Left, 0));
+                                Core.Log($"Clicked switch '{arg}': {before} -> {sw.On}; settings now trim {Core.S.TrimChunkShaders}, shaders {Core.S.FixShaders}, chunkup {Core.S.FastChunkUploads}, uboup {Core.S.FastUniformUploads}");
+                                break;
+                            }
+                        case "keypress":
+                            {
+                                // keypress <GlKeys name> [ctrl] [shift] [alt]: a key press through the game's own in-world key handling
+                                // (ClientMain.OnKeyDown/OnKeyUp, which picks the hotkey), to see which hotkey really gets it
+                                string[] f = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                                var ev = new Vintagestory.API.Client.KeyEvent
+                                {
+                                    KeyCode = (int)Enum.Parse<Vintagestory.API.Client.GlKeys>(f[0]),
+                                    CtrlPressed = Array.IndexOf(f, "ctrl") > 0, ShiftPressed = Array.IndexOf(f, "shift") > 0, AltPressed = Array.IndexOf(f, "alt") > 0,
+                                };
+                                var cm = World.Api.World as Vintagestory.Client.NoObf.ClientMain;
+                                var dlg = (Vintagestory.API.Client.GuiDialog)typeof(World).GetField("dialog", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                                bool before = dlg?.IsOpened() == true;
+                                if (!keyListening) { keyListening = true; Vintagestory.Client.ScreenManager.hotkeyManager.AddHotkeyListener((code, _) => keyFired = (keyFired == null ? "" : keyFired + ",") + code); }
+                                keyFired = null;
+                                cm.OnKeyDown(ev);
+                                var up = new Vintagestory.API.Client.KeyEvent { KeyCode = ev.KeyCode, CtrlPressed = ev.CtrlPressed, ShiftPressed = ev.ShiftPressed, AltPressed = ev.AltPressed };
+                                cm.OnKeyUp(up);
+                                Core.Log($"Key press {arg}: handled {ev.Handled}, hotkeys fired [{keyFired}], Mac Essentials dialog open {before} -> {dlg?.IsOpened()}");
+                                break;
+                            }
+                        case "cursor": SetCursor(arg); break;   // cursor <x> <y>: move the real mouse cursor to this point in the window (points, top-left origin)
+                        case "mousebtn": MouseBtn(arg == "down"); break; // mousebtn down|up: a left-button event through GLFW's callback into the window
+                        case "patchinfo":
+                            {
+                                // patchinfo: every method Mac Essentials patches that another Harmony owner patches too
+                                int ours = 0, shared = 0;
+                                foreach (var m in HarmonyLib.Harmony.GetAllPatchedMethods())
+                                {
+                                    var pi = HarmonyLib.Harmony.GetPatchInfo(m);
+                                    if (pi == null || !pi.Owners.Contains(Core.HarmonyId)) continue;
+                                    ours++;
+                                    if (pi.Owners.Count < 2) continue;
+                                    shared++;
+                                    string Who(System.Collections.Generic.IEnumerable<HarmonyLib.Patch> ps) => string.Join(",", System.Linq.Enumerable.Select(ps, x => x.owner + "/" + x.priority));
+                                    Core.Log($"Patch info: {m.DeclaringType?.FullName}.{m.Name} shared: prefixes [{Who(pi.Prefixes)}] postfixes [{Who(pi.Postfixes)}] transpilers [{Who(pi.Transpilers)}] finalizers [{Who(pi.Finalizers)}]");
+                                }
+                                Core.Log($"Patch info: Mac Essentials patches {ours} methods, {shared} also patched by others");
+                                break;
+                            }
+                        case "dialogstate":
+                            {
+                                var dlg = (Vintagestory.API.Client.GuiDialog)typeof(World).GetField("dialog", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                                var hk = World.Api.Input.HotKeys["macdisplay"];
+                                var same = System.Linq.Enumerable.Where(World.Api.Input.HotKeys.Values, k => k != hk && k.CurrentMapping != null && hk.CurrentMapping != null && k.CurrentMapping.ToString() == hk.CurrentMapping.ToString()); var sameCodes = System.Linq.Enumerable.Select(same, k => k.Code);
+                                Core.Log($"Dialog [{arg}]: open {dlg?.IsOpened()}, hotkey {hk.CurrentMapping}, other hotkeys on the same keys: [{string.Join(", ", sameCodes)}]; trim switch {(dlg?.SingleComposer == null ? "-" : Vintagestory.API.Client.GuiComposerHelpers.GetSwitch(dlg.SingleComposer, "trim")?.On.ToString())}");
+                                break;
+                            }
+                        case "trimskip": // trimskip <part,part|->: leave these parts of the shader trim out (bisecting)
+                            ShaderTrim.Skip.Clear();
+                            foreach (var t in arg.Split(',', StringSplitOptions.RemoveEmptyEntries)) if (t != "-") ShaderTrim.Skip.Add(t.Trim());
+                            ShaderRepair.Reload(); break;
                     }
                 }
                 catch (Exception e) { Core.Log("Debug step '" + line + "' failed: " + e); }
@@ -297,7 +362,28 @@ namespace MacDisplay
             });
         }
 
+
+        static unsafe void SetCursor(string arg)
+        {
+            string[] f = arg.Split(' ');
+            double x = double.Parse(f[0], System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture);
+            OpenTK.Windowing.GraphicsLibraryFramework.GLFW.SetCursorPos(Core.Window.WindowPtr, x, y);
+            OpenTK.Windowing.GraphicsLibraryFramework.GLFW.GetCursorPos(Core.Window.WindowPtr, out double gx, out double gy);
+            Core.Log($"Cursor set to {x:0},{y:0} pt; GLFW reports {gx:0},{gy:0}; client {Core.Window.ClientSize}, framebuffer {Core.Window.FramebufferSize}");
+        }
+
+        static unsafe void MouseBtn(bool down)
+        {
+            var cb = typeof(OpenTK.Windowing.Desktop.NativeWindow).GetMethod("MouseButtonCallback", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            object wp = System.Reflection.Pointer.Box(Core.Window.WindowPtr, typeof(OpenTK.Windowing.GraphicsLibraryFramework.Window*));
+            cb.Invoke(Core.Window, new object[] { wp, OpenTK.Windowing.GraphicsLibraryFramework.MouseButton.Left,
+                down ? OpenTK.Windowing.GraphicsLibraryFramework.InputAction.Press : OpenTK.Windowing.GraphicsLibraryFramework.InputAction.Release,
+                (OpenTK.Windowing.GraphicsLibraryFramework.KeyModifiers)0 });
+            Core.Log("Mouse button " + (down ? "down" : "up") + " sent");
+        }
+
         static readonly System.Collections.Generic.List<TestDialog> testDialogs = new();
+        static bool keyListening; static string keyFired;
 
         /// <summary>
         /// Test aid for benchmarks: when &lt;data&gt;/MacDisplay/debug-worldgen.json exists, a *new* singleplayer world
@@ -318,6 +404,27 @@ namespace MacDisplay
             api.Event.RegisterGameTickListener(_ => Core.Tick(), 20);
             api.Event.LevelFinalize += RunScript;
             Core.Log("Vanilla mode (test aid): no display changes, script and captures only");
+        }
+
+        /// <summary>
+        /// Test aid: debug builds never contact the account server. The startup session check is answered "offline"
+        /// (singleplayer still works), so automated test runs can't affect the account's real sessions while the
+        /// player is playing on another computer. Installed by the boot layer, before the check runs.
+        /// </summary>
+        public static void PatchEarly(HarmonyLib.Harmony h)
+        {
+            var sm = HarmonyLib.AccessTools.TypeByName("Vintagestory.Client.MaxObf.SessionManager");
+            var m = sm == null ? null : HarmonyLib.AccessTools.Method(sm, "ValidateSessionKeyWithServer");
+            if (m == null) { Core.Log("Debug build: session check not found, NOT forcing offline mode"); return; }
+            h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(DebugCapture), nameof(OfflinePrefix)));
+            Core.Log("Debug build: account server check skipped, the game will start in offline mode");
+        }
+
+        static bool OfflinePrefix(object __0)
+        {
+            if (__0 is not Delegate done) return true;
+            done.DynamicInvoke(Enum.ToObject(done.GetType().GetGenericArguments()[0], 2)); // EnumAuthServerResponse.Offline
+            return false;
         }
 
         public static void PatchDebug(HarmonyLib.Harmony h)

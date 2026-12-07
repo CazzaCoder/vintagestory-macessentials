@@ -20,11 +20,12 @@ The game's "Fullscreen" on a Mac switches the display to a low resolution (1920x
 
 ## Performance
 
-macOS runs OpenGL on top of Metal, and Apple's driver stalls in places where Windows and Linux drivers don't. Three fixes, each with its own switch:
+macOS runs OpenGL on top of Metal, and Apple's driver stalls in places where Windows and Linux drivers don't. Four fixes, each with its own switch:
 
 - **Faster animated creatures.** Every animated creature rewrites the same uniform buffer right before it's drawn, and each rewrite made Apple's driver stop and submit work to the GPU (2–3 ms a frame near a few animals). The mod replaces the buffer whole instead, which the driver handles without waiting.
 - **Faster chunk loading.** New terrain is written straight into the chunk buffers, as the game already does on Windows and Linux, instead of through a call that stalls on macOS (measured at up to half of each frame while travelling at a high view distance). Freed chunk slots are kept for 3 frames before reuse, so the GPU never reads half-written data.
 - **Shaders macOS rejects.** Apple's OpenGL refuses three of the game's shaders (aurora, a sun/moon shader with SSAO on, and the mechanical-power gears) that other drivers accept, and the game then logs an OpenGL error every frame. The mod patches and loads them; this works for mods' shaders too.
+- **Lighter terrain shaders.** The terrain shaders (chunkopaque, chunktopsoil) pass 48 values per vertex to the fragment stage, and Apple's tile-based GPUs write every one to memory. 15 are a uniform or an exact linear function of values the fragment shader already has (fog colour, worldPos.w, camera-space position, shadow-map xyz, SSAO normal xyz), so they're rebuilt there. Same picture in same-session captures; opaque-pass vertex time 7.0 → 5.7 ms (Instruments, Metal System Trace). Each piece is applied only if the exact game lines are there, and the game's shaders are used if anything fails to compile or link.
 
 Measured on a 16" MacBook Pro (M4 Pro), view distance 256, standing near animals:
 
@@ -33,21 +34,23 @@ Measured on a 16" MacBook Pro (M4 Pro), view distance 256, standing near animals
 | 1728x1117 (CPU-bound) | 80 fps, 1% low frame 15–18 ms | 116 fps, 1% low frame 10.6 ms |
 | 3456x2234, native Retina (GPU-bound) | 43–44 fps | 51.5 fps |
 
+The lighter terrain shaders add 8.7% at 1728x1117 (114 → 124 fps, GPU-bound in that view) and 1.9% at native. With a 33-mod pack, all fixes off vs on: 60 → 99 fps at 1728x1117, 37.5 → 48 fps at native.
+
 Your gain depends on your Mac, settings, mods and how many creatures are around.
 
 ## Other fixes
 
-The windowed game no longer grows by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (unsupported on macOS) is switched off.
+The windowed game no longer grows by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (unsupported on macOS) is switched off; VSImGui windows (Config lib) are clipped in pixels at Retina instead of points, so they draw fully.
 
 ![The Mac Essentials settings dialog at Retina](docs/screenshot-settings.jpg)
 
-Settings: in a world, press **Ctrl+F10** or type `.macessentials`. They're stored per computer in `VintagestoryData/MacDisplay/settings.json` (the folder keeps the mod's old name so updates don't lose settings).
+Settings: in a world, press **Ctrl+F9** or type `.macessentials`. They're stored per computer in `VintagestoryData/MacDisplay/settings.json` (the folder keeps the mod's old name so updates don't lose settings).
 
 Install from the [Vintage Story mod database](https://mods.vintagestory.at/show/mod/84158), or drop the zip into `VintagestoryData/Mods`.
 
 ## The boot layer (needed for Retina)
 
-Window modes, the notch and the performance fixes work as soon as the mod is installed. Retina rendering, and starting straight into the right mode, need code that runs before any mod normally can. In a world, press Ctrl+F10 → **Install boot layer**, then restart the game. It:
+Window modes, the notch and the performance fixes work as soon as the mod is installed. Retina rendering, and starting straight into the right mode, need code that runs before any mod normally can. In a world, press Ctrl+F9 → **Install boot layer**, then restart the game. It:
 
 - copies `MacDisplay.Boot.dll` into the game's app folder and names it in `Vintagestory.runtimeconfig.json` as a .NET startup hook;
 - sets `NSHighResolutionCapable` to true in `Info.plist`.
@@ -86,15 +89,17 @@ Run against a separate data folder: `open -a "Vintage Story" --args --dataPath <
 | `src/Patches.cs` | Harmony patches and transpilers |
 | `src/Uploads.cs` | faster uniform-buffer and chunk uploads |
 | `src/ShaderRepair.cs` | relinks shaders Apple's OpenGL rejects |
+| `src/ShaderTrim.cs` | lighter terrain shaders (fewer per-vertex outputs) |
+| `src/ImGuiFix.cs` | VSImGui clip rectangles at Retina |
 | `src/CreditsFix.cs` | splits the over-tall Credits texture |
-| `src/SettingsDialog.cs` | the Ctrl+F10 dialog |
+| `src/SettingsDialog.cs` | the Ctrl+F9 dialog |
 | `src/Installer.cs` | installs/removes the boot layer |
 | `art/` | icon, its generator script, and the before/after mockup script |
 | `docs/` | screenshots |
 
 ## Status
 
-Beta. Tested on one Mac: 16" MacBook Pro (M4 Pro), macOS 27, Vintage Story 1.22.7, built-in display. Reports from other Macs, external displays and scaled resolutions are very welcome: please include your Mac model, macOS version, display setup, and the `[MacEssentials]` lines from `VintagestoryData/Logs/client-main.log` plus `VintagestoryData/MacDisplay/boot.log`.
+Beta. Tested on one Mac: 16" MacBook Pro (M4 Pro), macOS 27, Vintage Story 1.22.7, built-in display; 0.10.1 also tested with a 33-mod pack. Reports from other Macs, external displays and scaled resolutions are very welcome: please include your Mac model, macOS version, display setup, and the `[MacEssentials]` lines from `VintagestoryData/Logs/client-main.log` plus `VintagestoryData/MacDisplay/boot.log`.
 
 Not affiliated with Anego Studios. Vintage Story is a trademark of its owners.
 

@@ -142,6 +142,9 @@ namespace MacDisplay
             y += rowH;
             c.AddStaticText("Repair shaders macOS rejects", font, Label());
             c.AddSwitch(on => { S.FixShaders = on; Save(); ShaderRepair.Reload(); }, Ctrl(30), "shaders");
+            y += rowH;
+            c.AddStaticText("Lighter terrain shaders", font, Label());
+            c.AddSwitch(on => { S.TrimChunkShaders = on; Save(); ShaderRepair.Reload(); }, Ctrl(30), "trim");
             y += rowH + 6;
 
             bool installed = Installer.IsInstalled;
@@ -165,6 +168,7 @@ namespace MacDisplay
             SingleComposer.GetSwitch("chunkup").On = S.FastChunkUploads;
             SingleComposer.GetSwitch("uboup").On = S.FastUniformUploads;
             SingleComposer.GetSwitch("shaders").On = S.FixShaders;
+            SingleComposer.GetSwitch("trim").On = S.TrimChunkShaders;
             var pad = SingleComposer.GetSlider("padding");
             pad.OnSliderTooltip = PaddingText;
             pad.OnSliderRestingText = PaddingText;

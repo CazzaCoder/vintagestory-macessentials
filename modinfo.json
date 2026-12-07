@@ -2,8 +2,8 @@
   "type": "code",
   "modid": "macdisplay",
   "name": "Mac Essentials",
-  "version": "0.10.0",
-  "description": "Beta. Apple Silicon Macs only; does nothing on Windows, Linux or Intel Macs. Fixes and speed-ups for Vintage Story on Macs: fullscreen that uses the whole display including the notch strips (HUD kept below the notch), no minimising on Cmd-Tab, proper window modes, optional Retina rendering; faster animated creatures and chunk loading on Apple's OpenGL, and repairs for shaders macOS rejects. Settings: Ctrl+F10 or .macessentials.",
+  "version": "0.10.1",
+  "description": "Beta. Apple Silicon Macs only; does nothing on Windows, Linux or Intel Macs. Fixes and speed-ups for Vintage Story on Macs: fullscreen that uses the whole display including the notch strips (HUD kept below the notch), no minimising on Cmd-Tab, proper window modes, optional Retina rendering; faster animated creatures and chunk loading on Apple's OpenGL, lighter terrain shaders, and repairs for shaders macOS rejects. Works with Config lib and other VSImGui windows at Retina. Settings: Ctrl+F9 or .macessentials.",
   "authors": [
     "_Cazza_"
   ],

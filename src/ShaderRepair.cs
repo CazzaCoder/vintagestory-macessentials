@@ -32,20 +32,18 @@ namespace MacDisplay
         /// <summary>Same as vanilla's CreateShaderProgram, plus one repair attempt before reporting a link error.</summary>
         static bool Prefix(ShaderProgram program, ref bool __result, Vintagestory.API.Common.ILogger ___logger)
         {
-            if (!Core.S.FixShaders) return true;
+            if (!Core.S.FixShaders && !Core.S.TrimChunkShaders) return true;
             try
             {
+                var trim = Core.S.TrimChunkShaders ? ShaderTrim.Apply(program) : null;
                 string log = Link(program, out bool ok);
-                if (!ok)
+                if (!ok && Core.S.FixShaders) log = TryRepair(program, log, out ok);
+                if (!ok && trim != null)
                 {
-                    var names = new List<string>();
-                    foreach (Match mt in Missing.Matches(log)) if (!names.Contains(mt.Groups[1].Value)) names.Add(mt.Groups[1].Value);
-                    if (names.Count > 0 && Patch(program, names))
-                    {
-                        string log2 = Link(program, out ok);
-                        if (ok) { Repaired++; Core.Log($"Repaired shader '{program.PassName}' (the vertex shader never wrote {string.Join(", ", names)})"); }
-                        else log = log2;
-                    }
+                    Core.Log($"Shader trim: '{program.PassName}' didn't link trimmed, using the game's shader: {log.Trim()}");
+                    trim.Undo();
+                    log = Link(program, out ok);
+                    if (!ok && Core.S.FixShaders) log = TryRepair(program, log, out ok);
                 }
                 if (ok) ___logger.Notification("Loaded Shaderprogramm for render pass {0}.", program.PassName);
                 else ___logger.Error("Link error in shader program for pass {0}: {1}", program.PassName, log.TrimEnd());
@@ -57,6 +55,17 @@ namespace MacDisplay
                 Core.Log("Shader repair failed, using the game's own linking: " + e.Message);
                 return true;
             }
+        }
+
+        static string TryRepair(ShaderProgram program, string log, out bool ok)
+        {
+            ok = false;
+            var names = new List<string>();
+            foreach (Match mt in Missing.Matches(log)) if (!names.Contains(mt.Groups[1].Value)) names.Add(mt.Groups[1].Value);
+            if (names.Count == 0 || !Patch(program, names)) return log;
+            string log2 = Link(program, out ok);
+            if (ok) { Repaired++; Core.Log($"Repaired shader '{program.PassName}' (the vertex shader never wrote {string.Join(", ", names)})"); }
+            return ok ? log : log2;
         }
 
         /// <summary>Reloads every shader, mods' included (what the game's ".reload shaders" does), so a changed setting applies now.</summary>
