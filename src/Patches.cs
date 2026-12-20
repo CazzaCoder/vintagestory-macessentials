@@ -57,7 +57,7 @@ namespace MacDisplay
     {
         static Harmony harmony;
         static bool coreApplied;
-        static Harmony H => harmony ??= new Harmony(Core.HarmonyId);
+        internal static Harmony H => harmony ??= new Harmony(Core.HarmonyId);
 
         // ------------------------------------------------------------ boot-only: before the window exists
         public static void ApplyEarly()
@@ -132,6 +132,10 @@ namespace MacDisplay
             ShaderRepair.Apply(H); // Apple's GL rejects three vanilla shaders that other drivers accept
             Uploads.Apply(H); // Apple's GL stalls on in-place buffer updates; chunk streaming and animated entities hit that
             CreditsFix.Apply(H); // vanilla bug at high GUI scales, hit at Retina: the credits list is one over-tall texture
+            InputFix.Apply(H); // smooth-scroll apps step the hotbar twice per notch; camera jumps when menus close
+            SsaoFormat.Apply(H); // Metal has no RGB32F render format; the SSAO pass ends a command buffer early
+            CursorFix.Apply(H); // vanilla throws and catches an exception every frame for a cursor that was never loaded
+            ShortcutGuard.Apply(H); // macOS takes Ctrl+Space (sprint + jump) and F11 before the game sees them
             ImGuiFix.Apply(H); // VSImGui (Config lib) clips its windows in points; at Retina the framebuffer is pixels
 
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Window_Resize"),

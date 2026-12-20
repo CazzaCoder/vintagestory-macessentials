@@ -87,6 +87,14 @@ namespace MacDisplay
                 S.Retina = on;
                 Save();
                 if (Core.IsBoot) Core.RefreshScale(forceResize: true);
+                else if (on && !Installer.IsInstalled && Core.GameTested && World.BootBytes != null)
+                {
+                    // Without the boot layer the GL surface is 1x for the whole session: the switch alone did nothing
+                    string msg = Installer.Install(World.BootBytes);
+                    S.BootWanted = Installer.IsInstalled;
+                    Save();
+                    World.Chat(Installer.IsInstalled ? "Installed the boot layer. Restart the game to render at the display's full Retina resolution." : msg);
+                }
                 else World.Chat("Saved. Retina rendering needs the boot layer (button below), then a restart.");
                 Refresh();
             }, Ctrl(30), "retina");
@@ -94,7 +102,9 @@ namespace MacDisplay
 
             // Render resolution: the game's SSAA factor, shown as the actual pixel size it renders at.
             var fb = Core.Window?.FramebufferSize ?? default;
-            var scaleNames = Scales.Select(s => $"{(int)(fb.X * s)} x {(int)(fb.Y * s)}" + (s == 1f ? " (native)" : $" ({s * 100:0}%)")).ToList();
+            // at 1x on a Retina display the framebuffer is the point size: half the panel each way
+            string full = !Core.HiDpi && Core.BackingNow > 1.01 ? " (half: Retina is off)" : " (native)";
+            var scaleNames = Scales.Select(s => $"{(int)(fb.X * s)} x {(int)(fb.Y * s)}" + (s == 1f ? full : $" ({s * 100:0}%)")).ToList();
             var scaleCodes = Scales.Select(s => s.ToString("0.####")).ToList();
             int scaleIdx = Array.FindIndex(Scales, s => Math.Abs(s - ClientSettings.SSAA) < 0.01f);
             if (scaleIdx < 0)
@@ -145,7 +155,23 @@ namespace MacDisplay
             y += rowH;
             c.AddStaticText("Lighter terrain shaders", font, Label());
             c.AddSwitch(on => { S.TrimChunkShaders = on; Save(); ShaderRepair.Reload(); }, Ctrl(30), "trim");
-            y += rowH + 6;
+            y += rowH;
+            c.AddStaticText("Mouse and scroll fixes", font, Label());
+            c.AddSwitch(on => { S.InputFixes = on; Save(); }, Ctrl(30), "input");
+            y += rowH;
+            c.AddStaticText("Game keys beat macOS shortcuts", font, Label());
+            c.AddSwitch(on => { S.BlockMacShortcuts = on; Save(); ShortcutGuard.Refresh(force: true); }, Ctrl(30), "shortcuts");
+            y += rowH;
+            c.AddStaticText("Mod update messages in chat", font, Label());
+            c.AddSwitch(on => { S.CheckModUpdates = on; Save(); }, Ctrl(30), "modupdates");
+            y += rowH;
+            if (FarseerCull.Available) // only with the Farseer mod installed
+            {
+                c.AddStaticText("Farseer: draw only what's on screen", font, Label());
+                c.AddSwitch(on => { S.CullFarseer = on; Save(); }, Ctrl(30), "farseer");
+                y += rowH;
+            }
+            y += 6;
 
             bool installed = Installer.IsInstalled;
             c.AddSmallButton(installed ? "Remove boot layer" : "Install boot layer", () =>
@@ -169,6 +195,10 @@ namespace MacDisplay
             SingleComposer.GetSwitch("uboup").On = S.FastUniformUploads;
             SingleComposer.GetSwitch("shaders").On = S.FixShaders;
             SingleComposer.GetSwitch("trim").On = S.TrimChunkShaders;
+            SingleComposer.GetSwitch("input").On = S.InputFixes;
+            SingleComposer.GetSwitch("shortcuts").On = S.BlockMacShortcuts;
+            SingleComposer.GetSwitch("modupdates").On = S.CheckModUpdates;
+            if (FarseerCull.Available) SingleComposer.GetSwitch("farseer").On = S.CullFarseer;
             var pad = SingleComposer.GetSlider("padding");
             pad.OnSliderTooltip = PaddingText;
             pad.OnSliderRestingText = PaddingText;

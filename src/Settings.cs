@@ -38,6 +38,18 @@ namespace MacDisplay
         public bool FastUniformUploads { get; set; } = true;
         /// <summary>Write new chunk meshes straight into the pooled buffers (see Uploads).</summary>
         public bool FastChunkUploads { get; set; } = true;
+        /// <summary>Mac input fixes (see InputFix): one scroll step per wheel notch with smooth-scrolling apps, and no
+        /// camera jump when a menu closes.</summary>
+        public bool InputFixes { get; set; } = true;
+        /// <summary>Turn off macOS shortcuts that clash with game keys (Ctrl+Space with sprint and jump, F11) while the
+        /// game has focus (see ShortcutGuard).</summary>
+        public bool BlockMacShortcuts { get; set; } = true;
+        /// <summary>With the Farseer mod installed: draw only the far-terrain regions on screen (see FarseerCull).</summary>
+        public bool CullFarseer { get; set; } = true;
+        /// <summary>Once per game start, say in chat which installed mods have a newer release on the Mod DB (see ModUpdates).</summary>
+        public bool CheckModUpdates { get; set; } = true;
+        /// <summary>Make the SSAO texture RGBA32F instead of RGB32F, which Metal has to emulate (see SsaoFormat).</summary>
+        public bool SsaoRgba { get; set; } = true;
         /// <summary>Allow Retina on game versions newer than this mod was tested on (no UI; edit the file).</summary>
         public bool AllowUntestedGameVersion { get; set; }
 

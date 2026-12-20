@@ -279,6 +279,10 @@ namespace MacDisplay
                         case "hotkey": World.Api.Input.HotKeys[arg].Handler(null); break;
                         case "padding": Core.S.TopPaddingPt = int.Parse(arg); Core.RefreshSafeArea(); break;
                         case "mark": Core.Log("MARK " + arg); break;
+                        case "modupdates": ModUpdates.Run(manual: true); break; // the check is skipped in scripted runs unless asked for
+                        case "look": // look <label>: camera yaw/pitch and hotbar slot, for the scroll and camera-jump tests
+                            Core.Log($"LOOK {arg}: yaw {World.Api.Input.MouseYaw:0.000} pitch {World.Api.Input.MousePitch:0.000} slot {World.Api.World.Player.InventoryManager.ActiveHotbarSlotNumber} merged {InputFix.ScrollEventsMerged} jumps {InputFix.JumpsDropped} shortcuts [{ShortcutGuard.Summary}]");
+                            break;
                         case "ssaa":
                             Vintagestory.Client.NoObf.ClientSettings.SSAA = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
                             (Vintagestory.Client.ScreenManager.Platform as Vintagestory.Client.NoObf.ClientPlatformWindows)?.RebuildFrameBuffers();

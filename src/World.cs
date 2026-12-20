@@ -28,11 +28,19 @@ namespace MacDisplay
                     return TextCommandResult.Success(Core.Describe());
                 });
 
+            api.ChatCommands.Create("modupdates")
+                .WithDescription("Mac Essentials: check the installed mods for updates on the Mod DB now")
+                .HandleWith(_ => { ModUpdates.Run(manual: true); return TextCommandResult.Success("Checking the Mod DB for mod updates..."); });
+
+            api.Event.RegisterGameTickListener(_ => ShortcutGuard.Refresh(), 1000); // picks up keybind changes
+            FarseerCull.TryApply(Patches.H); // mods are loaded by now; does nothing without Farseer
             api.Event.LevelFinalize += () =>
             {
                 Core.Log("In world: " + Core.Describe());
                 DebugCapture.Request(3000, "world");
                 KeepBootLayer();
+                ShortcutGuard.Announce();
+                ModUpdates.OnWorldLoaded();
                 DebugCapture.RunScript();
             };
         }

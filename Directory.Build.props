@@ -28,6 +28,9 @@
     <Reference Include="$(NetRuntime)/System.Reflection.Emit.ILGeneration.dll" Private="false" />
     <Reference Include="$(NetRuntime)/System.Reflection.Primitives.dll" Private="false" />
       <Reference Include="$(NetRuntime)/System.Text.Json.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Net.Http.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Net.Primitives.dll" Private="false" />
+      <Reference Include="$(NetRuntime)/System.Private.Uri.dll" Private="false" />
       <Reference Include="$(NetRuntime)/System.Memory.dll" Private="false" />
       <Reference Include="$(NetRuntime)/System.Diagnostics.Process.dll" Private="false" />
       <Reference Include="$(NetRuntime)/System.Text.RegularExpressions.dll" Private="false" />
