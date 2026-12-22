@@ -28,7 +28,10 @@ namespace MacDisplay
 
         static void TryPatch(Assembly a)
         {
-            if (done || a.GetName().Name != AsmName) return;
+            string name = a.GetName().Name;
+            if (name == "VSImGui") CacheMonitorLookups(a.GetType("VSImGui.Controller"), "Update");
+            if (name == AsmName) CacheMonitorLookups(a.GetType("ImGuiController_OpenTK.ImGuiController"), "Render");
+            if (done || name != AsmName) return;
             done = true;
             try
             {
@@ -39,6 +42,49 @@ namespace MacDisplay
                 Core.Log("VSImGui found: its clip rectangles will be scaled to pixels while Retina is on");
             }
             catch (Exception e) { Core.Log("VSImGui patch failed: " + e.Message); }
+        }
+
+        // ------------------------------------------------------------ monitor lookups
+
+        // VSImGui asks OpenTK which monitor each ImGui window is on, every frame, in two places. OpenTK answers by
+        // building a MonitorInfo for every display (work area and video mode through GLFW/NSScreen): about 0.65% of
+        // the render thread in the 2026-12-20 profile. The answer only changes when the window moves or resizes, or
+        // a display changes, so it is reused for up to a second while the window's position and size stay the same.
+        static readonly System.Collections.Generic.Dictionary<NativeWindow, (MonitorInfo info, OpenTK.Mathematics.Vector2i loc, OpenTK.Mathematics.Vector2i size, long ms)> monitorCache = new();
+        static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+
+        public static MonitorInfo CachedMonitor(NativeWindow w)
+        {
+            if (w == null) return Monitors.GetMonitorFromWindow(w);
+            var loc = w.ClientLocation; var size = w.ClientSize; long now = clock.ElapsedMilliseconds;
+            if (monitorCache.TryGetValue(w, out var c) && c.info != null && c.loc == loc && c.size == size && now - c.ms < 1000) return c.info;
+            var info = Monitors.GetMonitorFromWindow(w);
+            monitorCache[w] = (info, loc, size, now);
+            if (monitorCache.Count > 16) monitorCache.Clear(); // windows come and go with ImGui viewports
+            return info;
+        }
+
+        static void CacheMonitorLookups(Type t, string method)
+        {
+            try
+            {
+                var m = t == null ? null : AccessTools.Method(t, method);
+                if (m == null) { Core.Log($"VSImGui monitor cache: {t?.Name}.{method} not found; left alone"); return; }
+                h.Patch(m, transpiler: new HarmonyMethod(typeof(ImGuiFix), nameof(MonitorTranspiler)));
+                Core.Log($"VSImGui monitor lookups cached in {t.Name}.{method}");
+            }
+            catch (Exception e) { Core.Log("VSImGui monitor cache not applied: " + e.Message); }
+        }
+
+        static System.Collections.Generic.IEnumerable<HarmonyLib.CodeInstruction> MonitorTranspiler(System.Collections.Generic.IEnumerable<HarmonyLib.CodeInstruction> code)
+        {
+            var original = AccessTools.Method(typeof(Monitors), nameof(Monitors.GetMonitorFromWindow), new[] { typeof(NativeWindow) });
+            var cached = AccessTools.Method(typeof(ImGuiFix), nameof(CachedMonitor));
+            foreach (var c in code)
+            {
+                if (c.Calls(original)) { c.opcode = System.Reflection.Emit.OpCodes.Call; c.operand = cached; }
+                yield return c;
+            }
         }
 
         static bool ScissorPrefix(NativeWindow window, System.Numerics.Vector4 clip)

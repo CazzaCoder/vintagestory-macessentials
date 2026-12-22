@@ -32,19 +32,49 @@ namespace MacDisplay
         /// <summary>Same as vanilla's CreateShaderProgram, plus one repair attempt before reporting a link error.</summary>
         static bool Prefix(ShaderProgram program, ref bool __result, Vintagestory.API.Common.ILogger ___logger)
         {
-            if (!Core.S.FixShaders && !Core.S.TrimChunkShaders) return true;
+            if (!Fixes.RepairShaders && !Fixes.TrimShaders && !Temporal.Temporal.Active) return true;
             try
             {
-                var trim = Core.S.TrimChunkShaders ? ShaderTrim.Apply(program) : null;
+                var trim = Fixes.TrimShaders ? ShaderTrim.Apply(program) : null;
+                var temporal = Temporal.Temporal.BeforeLink(program); // null unless temporal upscaling is on
                 string log = Link(program, out bool ok);
-                if (!ok && Core.S.FixShaders) log = TryRepair(program, log, out ok);
+                if (!ok && Fixes.RepairShaders) log = TryRepair(program, log, out ok);
+                if (!ok && temporal != null)
+                {
+                    Core.Log($"Temporal: '{program.PassName}' didn't link with motion output, using it without: {log.Trim()}");
+                    var failed = temporal;
+                    temporal.Undo();
+                    // explicit motion (a mod's edited copy of standard, say) didn't link: try camera motion only
+                    temporal = Temporal.Temporal.BeforeLinkStatic(program, failed);
+                    if (temporal != null)
+                    {
+                        log = Link(program, out ok);
+                        if (!ok && Fixes.RepairShaders) log = TryRepair(program, log, out ok);
+                        if (ok) Core.Log($"Temporal: '{program.PassName}' linked with the static motion output instead");
+                        else { temporal.Undo(); temporal = null; }
+                    }
+                    if (!ok)
+                    {
+                        log = Link(program, out ok);
+                        if (!ok && Fixes.RepairShaders) log = TryRepair(program, log, out ok);
+                    }
+                }
                 if (!ok && trim != null)
                 {
                     Core.Log($"Shader trim: '{program.PassName}' didn't link trimmed, using the game's shader: {log.Trim()}");
                     trim.Undo();
+                    temporal = Temporal.Temporal.BeforeLink(program); // the game's shader may still take the motion output
                     log = Link(program, out ok);
-                    if (!ok && Core.S.FixShaders) log = TryRepair(program, log, out ok);
+                    if (!ok && Fixes.RepairShaders) log = TryRepair(program, log, out ok);
+                    if (!ok && temporal != null)
+                    {
+                        temporal.Undo();
+                        temporal = null;
+                        log = Link(program, out ok);
+                        if (!ok && Fixes.RepairShaders) log = TryRepair(program, log, out ok);
+                    }
                 }
+                if (ok) Temporal.Temporal.AfterLink(program, temporal);
                 if (ok) ___logger.Notification("Loaded Shaderprogramm for render pass {0}.", program.PassName);
                 else ___logger.Error("Link error in shader program for pass {0}: {1}", program.PassName, log.TrimEnd());
                 __result = ok;

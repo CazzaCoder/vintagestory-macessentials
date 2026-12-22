@@ -19,7 +19,11 @@ namespace MacDisplay
         Type activeWorld;
 
         public override bool ShouldLoad(EnumAppSide side) => side == EnumAppSide.Client && RuntimeEnv.OS == OS.Mac
-            && RuntimeInformation.ProcessArchitecture == Architecture.Arm64; // see StartupHook
+            && RuntimeInformation.ProcessArchitecture == Architecture.Arm64 // see StartupHook; under Rosetta, RosettaNotice says so
+#if DEBUG_AIDS
+            && !RosettaNotice.FakeRosetta // test builds only
+#endif
+            ;
 
         public override void StartClientSide(ICoreClientAPI api)
         {

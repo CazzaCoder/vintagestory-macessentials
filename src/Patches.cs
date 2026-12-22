@@ -57,7 +57,7 @@ namespace MacDisplay
     {
         static Harmony harmony;
         static bool coreApplied;
-        static Harmony H => harmony ??= new Harmony(Core.HarmonyId);
+        internal static Harmony H => harmony ??= new Harmony(Core.HarmonyId);
 
         // ------------------------------------------------------------ boot-only: before the window exists
         public static void ApplyEarly()
@@ -68,6 +68,7 @@ namespace MacDisplay
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Start"),
                 postfix: new HarmonyMethod(typeof(Patches), nameof(PlatformStartPostfix)));
             DebugCapture.PatchEarly(H); // debug builds only: test runs start offline
+            QuitSignal.Apply(H);        // quit signals on the main thread (both renderers)
         }
 
         /// <summary>
@@ -106,6 +107,7 @@ namespace MacDisplay
         /// <summary>Returns how many platform methods couldn't be transpiled (Retina sizing is unsafe if any).</summary>
         public static int ApplyCore()
         {
+            QuitSignal.Apply(H); // no-op if ApplyEarly did it (no boot layer: patched here)
             if (coreApplied) return 0;
             coreApplied = true;
 
@@ -132,7 +134,14 @@ namespace MacDisplay
             ShaderRepair.Apply(H); // Apple's GL rejects three vanilla shaders that other drivers accept
             Uploads.Apply(H); // Apple's GL stalls on in-place buffer updates; chunk streaming and animated entities hit that
             CreditsFix.Apply(H); // vanilla bug at high GUI scales, hit at Retina: the credits list is one over-tall texture
+            InputFix.Apply(H); // smooth-scroll apps step the hotbar twice per notch; camera jumps when menus close
+            LiquidDepthRes.Apply(H); // vanilla: quarter-size liquid depth darkens sky beside falling water
+            SsaoFormat.Apply(H); // Metal has no RGB32F render format; the SSAO pass ends a command buffer early
+            CursorFix.Apply(H); // vanilla throws and catches an exception every frame for a cursor that was never loaded
+            ShortcutGuard.Apply(H); // macOS takes Ctrl+Space (sprint + jump) and F11 before the game sees them
             ImGuiFix.Apply(H); // VSImGui (Config lib) clips its windows in points; at Retina the framebuffer is pixels
+            Temporal.Temporal.Apply(H); // temporal upscaling: off by default, patches nothing until switched on
+            Ledger.Ledger.Apply(H); // render optimisations: same picture, less GPU work (patches nothing while all are off)
 
             H.Patch(AccessTools.Method(typeof(ClientPlatformWindows), "Window_Resize"),
                 prefix: new HarmonyMethod(typeof(Patches), nameof(ResizePrefix)));
@@ -160,6 +169,7 @@ namespace MacDisplay
         public static void UnpatchAll()
         {
             try { H.UnpatchAll(Core.HarmonyId); } catch { }
+            QuitSignal.Unpatched(); // its prefix went with the others
         }
 
         static void ResizePrefix()
@@ -168,7 +178,7 @@ namespace MacDisplay
         }
 
         static void RenderFramePrefix() => DebugCapture.FrameStart();
-        static void RenderFramePostfix() { DebugCapture.FrameEnd(); Core.Tick(); }
+        static void RenderFramePostfix() { DebugCapture.FrameEnd(); QuitSignal.OnFrame(); Core.Tick(); }
 
         static bool SetWindowModePrefix(int mode)
         {

@@ -10,8 +10,8 @@ namespace MacDisplay
     /// <summary>
     /// The terrain shaders (chunkopaque, chunktopsoil) hand 48 values per vertex from the vertex to the fragment shader.
     /// On Apple GPUs (tile-based) the vertex stage writes every one of them to memory for every vertex before any pixel
-    /// is drawn; in a typical view the outputs cost about 2 ms of GPU time per frame (measured with Instruments:
-    /// MetalBackend/opaque). 15 of them (topsoil: 15) are either a uniform the fragment shader can read itself or an
+    /// is drawn; in a typical view the outputs cost about 2 ms of GPU time per frame (measured with
+    /// Instruments). 15 of them (topsoil: 15) are either a uniform the fragment shader can read itself or an
     /// exact linear function of values it already gets: the fog colour (a uniform), the camera-space position
     /// (modelView * worldPos), worldPos.w (always 1), the shadow-map position (affine in worldPos) and the SSAO normal
     /// (modelView * normal). This rebuilds those in the fragment shader instead. Interpolating a linear function of a

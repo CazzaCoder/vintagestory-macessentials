@@ -1,108 +1,144 @@
 <p align="center"><img src="art/modicon.png" width="160" alt="Mac Essentials icon"></p>
 
-# Mac Essentials for Vintage Story (beta)
+# Mac Essentials for Vintage Story
 
-Fixes and speed-ups for Vintage Story on **Apple Silicon Macs**: proper fullscreen, the notch and Retina, plus faster rendering on Apple's OpenGL. On Windows, Linux and Intel Macs the mod loads and does nothing, so it's safe in a shared modpack.
+Fixes and speed-ups for Vintage Story on **Apple silicon Macs**: proper fullscreen, the notch, Retina, faster and smoother rendering, optional upscaling and an experimental Metal renderer. On Windows, Linux and Intel Macs the mod loads and does nothing, so it's safe in a shared modpack.
 
 (Called Mac Display up to 0.9.2; the mod ID is still `macdisplay`.)
 
 ![Before and after on a 16" MacBook Pro](docs/before-after.png)
 
+## Install
+
+1. **Use the Apple silicon build of the game.** The default Mac download is the Intel build, which runs through Rosetta: slower, and Mac Essentials stays off there. On your [account page](https://account.vintagestory.at/), click **Show all available downloads** and pick the latest version's **Apple silicon** build.
+2. Get the mod from the [Vintage Story mod database](https://mods.vintagestory.at/show/mod/84158), or put the zip in `VintagestoryData/Mods`, and load a world.
+3. The mod installs its boot layer by itself ([what that is](#the-boot-layer)) and asks you to restart the game once.
+
+Settings: press **Ctrl+F9** in a world, or type `.macessentials`.
+
+![The Performance tab of the settings](docs/settings-performance.png)
+
 ## Display
 
 The game's "Fullscreen" on a Mac switches the display to a low resolution (1920x1200 on a 16" MacBook Pro), so the picture is blurry, stops below the notch, and the game minimises whenever you Cmd-Tab away.
 
-- **Fullscreen uses the whole display**, including the strips either side of the notch, at the display's own resolution. Only dialogs that would sit behind the notch are moved down; the main menu sidebar, minimap and other corner HUD stay at the top.
+- **Fullscreen uses the whole display**, including the strips either side of the notch, at the display's own resolution. Anything that would sit behind the notch is moved down just below it.
 - **Cmd-Tab just works**: the game stays put and the menu bar and Dock come back for other apps.
 - **Window modes like a normal Mac game**: windowed, borderless fullscreen, a macOS fullscreen Space, or true exclusive fullscreen at a resolution you pick ("Fullscreen + Always on top").
-- **Retina rendering (optional)** at the panel's real resolution, with a render-resolution picker to trade sharpness for frame rate. Menus, settings and world creation screens are laid out correctly at Retina.
+- **Retina rendering** at the panel's real resolution, with a render-resolution picker to trade sharpness for frame rate (needs the boot layer).
 - **External displays**: the notch is read from whichever display the game is on; a "Notch padding" slider lets you override it.
 
 ## Performance
 
-macOS runs OpenGL on top of Metal, and Apple's driver stalls in places where Windows and Linux drivers don't. Four fixes, each with its own switch:
+macOS runs OpenGL on top of Metal, and Apple's driver is slow in places where Windows and Linux drivers aren't. These fixes sit under one switch, **Performance fixes** (on by default), and each has its own under Advanced:
 
-- **Faster animated creatures.** Every animated creature rewrites the same uniform buffer right before it's drawn, and each rewrite made Apple's driver stop and submit work to the GPU (2–3 ms a frame near a few animals). The mod replaces the buffer whole instead, which the driver handles without waiting.
-- **Faster chunk loading.** New terrain is written straight into the chunk buffers, as the game already does on Windows and Linux, instead of through a call that stalls on macOS (measured at up to half of each frame while travelling at a high view distance). Freed chunk slots are kept for 3 frames before reuse, so the GPU never reads half-written data.
-- **Shaders macOS rejects.** Apple's OpenGL refuses three of the game's shaders (aurora, a sun/moon shader with SSAO on, and the mechanical-power gears) that other drivers accept, and the game then logs an OpenGL error every frame. The mod patches and loads them; this works for mods' shaders too.
-- **Lighter terrain shaders.** The terrain shaders (chunkopaque, chunktopsoil) pass 48 values per vertex to the fragment stage, and Apple's tile-based GPUs write every one to memory. 15 are a uniform or an exact linear function of values the fragment shader already has (fog colour, worldPos.w, camera-space position, shadow-map xyz, SSAO normal xyz), so they're rebuilt there. Same picture in same-session captures; opaque-pass vertex time 7.0 → 5.7 ms (Instruments, Metal System Trace). Each piece is applied only if the exact game lines are there, and the game's shaders are used if anything fails to compile or link.
+- **Uploads that don't stall.** Animated creatures' uniform buffers are replaced whole, and new terrain is written straight into the chunk buffers, instead of through calls that make Apple's driver wait.
+- **Lighter terrain shaders.** 15 of the 48 values each vertex passes on are rebuilt in the fragment shader, because Apple's tile-based GPUs write every one to memory.
+- **Eight render savings** in how the frame is put together (see-through surfaces, ambient occlusion, bloom, shadow edges, clouds). They draw the same picture and lower no graphics setting. Each applies only if the game code and shader lines it was written against are there; otherwise it stays off. `.merender` lists them.
+- **Shaders macOS rejects** (aurora, a sun and moon shader with SSAO on, the mechanical-power gears, and the same in mods) are repaired and loaded.
+- **Shorter pauses.** Garbage-collection pauses of up to 140 ms are cut to about 16 ms (needs the boot layer).
+- **Clean edges on falling water**: no more dark bars along waterfalls.
 
-Measured on a 16" MacBook Pro (M4 Pro), view distance 256, standing near animals:
+**Upscaling** (off by default) draws fewer pixels and rebuilds a full-size picture from several frames. Presets: Quality (75%), Balanced (62%), Performance (50%), and Auto, which follows the display's refresh rate. Distant detail gets a little softer.
 
-| Render resolution | Without | With |
+**Metal renderer** (experimental, off by default) draws the game through Apple's Metal instead of Apple's OpenGL, with the same picture. It needs the boot layer and applies after a restart. If it fails, it falls back to OpenGL and says so in chat. The library is in [`vsmetal/`](vsmetal/README.md).
+
+Measured on a 16" MacBook Pro (M4 Pro) with game 1.22.7, native 3456x2234, view distance 256, clear sky, standing still:
+
+| | Average | 1% low |
 |---|---|---|
-| 1728x1117 (CPU-bound) | 80 fps, 1% low frame 15–18 ms | 116 fps, 1% low frame 10.6 ms |
-| 3456x2234, native Retina (GPU-bound) | 43–44 fps | 51.5 fps |
+| Without the mod's fixes | 52 fps | 47 fps |
+| Performance fixes (default) | 66 fps | 58 fps |
+| + Metal renderer | 96 fps | 89 fps |
+| + Metal and Balanced upscaling | 129 fps | 116 fps |
+| + Metal and Performance upscaling | 150 fps | 136 fps |
 
-The lighter terrain shaders add 8.7% at 1728x1117 (114 → 124 fps, GPU-bound in that view) and 1.9% at native. With a 33-mod pack, all fixes off vs on: 60 → 99 fps at 1728x1117, 37.5 → 48 fps at native.
-
-Your gain depends on your Mac, settings, mods and how many creatures are around.
+With a 37-mod pack, the fixes alone went from 70.5 to 97.8 fps. Your gain depends on your Mac, settings and mods.
 
 ## Other fixes
 
-The windowed game no longer grows by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (unsupported on macOS) is switched off; VSImGui windows (Config lib) are clipped in pixels at Retina instead of points, so they draw fully.
+- **Mouse and scroll**: the camera no longer jumps when a menu closes, and the cursor behaves after Cmd-Tab.
+- **Game keys beat macOS shortcuts**: Ctrl and Shift combined with movement keys reach the game.
+- **Safe quit**: quitting by Ctrl-C or logging out no longer crashes the game while it shuts down (needs the boot layer).
+- **Mod update messages**: one chat line per installed mod that has a newer version on the mod database. This is the mod's only network request, and it can be turned off.
+- The windowed game no longer grows by the title bar's height every launch; the Credits screen no longer shows a black box at high GUI scales; "Direct mouse mode" (unsupported on macOS) is switched off; VSImGui windows (Config lib) draw fully at Retina.
 
-![The Mac Essentials settings dialog at Retina](docs/screenshot-settings.jpg)
+## The boot layer
 
-Settings: in a world, press **Ctrl+F9** or type `.macessentials`. They're stored per computer in `VintagestoryData/MacDisplay/settings.json` (the folder keeps the mod's old name so updates don't lose settings).
+Retina, the shorter pauses, safe quit and the Metal renderer have to start before any mod normally can. So the first time you load a world, the mod installs a small boot layer into the game's app folder and tells you in chat. Restart the game once afterwards. It:
 
-Install from the [Vintage Story mod database](https://mods.vintagestory.at/show/mod/84158), or drop the zip into `VintagestoryData/Mods`.
+- adds `MacDisplay.Boot.dll` and names it in `Vintagestory.runtimeconfig.json` as a .NET startup hook;
+- sets `NSHighResolutionCapable` to true in `Info.plist`;
+- with the shorter pauses on, adds one garbage-collector setting to `Vintagestory.runtimeconfig.json`.
 
-## The boot layer (needed for Retina)
+The original files are kept in `VintagestoryData/MacDisplay/backup/`. If macOS blocks the install, chat says so: allow Vintage Story in System Settings → Privacy & Security → App Management, then click **Install boot layer** in Ctrl+F9 → General.
 
-Window modes, the notch and the performance fixes work as soon as the mod is installed. Retina rendering, and starting straight into the right mode, need code that runs before any mod normally can. In a world, press Ctrl+F9 → **Install boot layer**, then restart the game. It:
-
-- copies `MacDisplay.Boot.dll` into the game's app folder and names it in `Vintagestory.runtimeconfig.json` as a .NET startup hook;
-- sets `NSHighResolutionCapable` to true in `Info.plist`.
-
-Originals are backed up to `VintagestoryData/MacDisplay/backup/`. Remove it from the same dialog, by reinstalling the game, or turn it off with an empty file `VintagestoryData/MacDisplay/disabled`. On game versions it wasn't tested on, Retina stays off; if it can't hook the window at all it removes itself.
+- **Remove it** with the link in that chat line or Ctrl+F9 → General → Remove boot layer, then restart. The game's files are put back exactly, and it isn't installed again by itself.
+- **Opt out** of the automatic install with Ctrl+F9 → General → "Install the boot layer automatically", or before the first start with an empty file `VintagestoryData/MacDisplay/disabled`, which also keeps an installed boot layer from doing anything.
+- **Game updates** replace those files. On a game version the mod was tested on, it installs the boot layer again; on others it says so in chat and leaves it off.
 
 ## Building
 
-Requirements: an Apple Silicon Mac, Vintage Story installed at `/Applications/Vintage Story.app`, and the .NET SDK (8 or later; the build references the game's .NET 10 runtime assemblies).
+You need an Apple silicon Mac with:
+
+- Vintage Story 1.22.7 or 1.22.8 (Apple silicon build);
+- the .NET SDK 8 or later, and the .NET 10 runtime, whose assemblies the build references;
+- Python 3, and for the Metal library the Xcode command line tools, CMake and git.
 
 ```bash
-./build.sh                # release: dist/macessentials_<version>.zip
-DEBUG_AIDS=1 ./build.sh   # adds test aids, into dist/debug (never release this build)
+vsmetal/third_party/build.sh   # once: downloads and builds glslang and SPIRV-Cross
+vsmetal/build.sh               # the Metal library
+./build.sh                     # dist/macessentials_<version>.zip
 ```
 
-Override paths with `-p:VSPath=...` / `-p:NetRuntime=...` (see `Directory.Build.props`).
+To skip the Metal renderer, run only `NO_METAL=1 ./build.sh`. Other settings are environment variables:
 
-### Test aids (DEBUG_AIDS builds only)
+| Variable | Default |
+|---|---|
+| `DOTNET` | `~/.dotnet/dotnet` |
+| `VSPath` | `/Applications/Vintage Story.app` (only read, never changed) |
+| `NetRuntime` | `/usr/local/share/dotnet/shared/Microsoft.NETCore.App/10.0.7` |
+| `METAL_DYLIB` | `vsmetal/build/libvsmetal.dylib` |
 
-Inert unless their trigger files exist in `<data>/MacDisplay/`:
+The upscaler's overlay pass uses a few functions of the game's own final shader. They aren't in this repository: `tools/overlay_shader.py` reads them from the game at `VSPath`.
 
-- `debug-capture`: saves the displayed frame (front buffer) as BMP after mode changes and on script `capture` steps;
-- `debug-menu-script`: a main-menu tour (every menu, settings tab and world-creation screen) for layout checks at Retina and 1x;
-- `debug-script`: scripted in-world steps (window modes, F11, Cmd-Tab, frame timing with per-caller GPU upload times, test dialogs, camera turns);
-- `debug-worldgen.json`: seed and worldgen overrides for new benchmark worlds;
-- `MACDISPLAY_VANILLA=1`: the mod changes nothing (for "before" screenshots).
+### Test aids
 
-Run against a separate data folder: `open -a "Vintage Story" --args --dataPath <dir>`.
+`DEBUG_AIDS=1 ./build.sh` adds test aids and builds into `dist/debug`. Never release that build. The aids do nothing unless their files exist in `<data>/MacDisplay/`:
+
+- `debug-capture`: saves the displayed frame as BMP after mode changes and on script `capture` steps;
+- `debug-menu-script`: a tour of the main menu for layout checks;
+- `debug-script`: scripted steps in a world (window modes, frame timing, test dialogs, camera moves);
+- `debug-worldgen.json`: seed and world generation settings for new test worlds.
+
+`MACDISPLAY_VANILLA=1` in the environment makes the mod change nothing. Test with a separate data folder: `open -a "Vintage Story" --args --dataPath <dir>`.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `src/Boot.cs` | .NET startup hook entry; safety gates |
-| `src/Core.cs` | window modes, Retina scale, notch safe area |
-| `src/Patches.cs` | Harmony patches and transpilers |
-| `src/Uploads.cs` | faster uniform-buffer and chunk uploads |
-| `src/ShaderRepair.cs` | relinks shaders Apple's OpenGL rejects |
-| `src/ShaderTrim.cs` | lighter terrain shaders (fewer per-vertex outputs) |
-| `src/ImGuiFix.cs` | VSImGui clip rectangles at Retina |
-| `src/CreditsFix.cs` | splits the over-tall Credits texture |
-| `src/SettingsDialog.cs` | the Ctrl+F9 dialog |
-| `src/Installer.cs` | installs/removes the boot layer |
-| `art/` | icon, its generator script, and the before/after mockup script |
-| `docs/` | screenshots |
+| `src/Boot.cs`, `src/BootAuto.cs`, `src/Installer.cs` | the boot layer: start-up code, automatic install, install and remove |
+| `src/Core.cs`, `src/Patches.cs`, `src/Display.cs` | window modes, Retina, the notch; the Harmony patches |
+| `src/Fixes.cs`, `src/Uploads.cs`, `src/ShaderTrim.cs`, `src/ShaderRepair.cs`, `src/GcConfig.cs`, `src/LiquidDepthRes.cs` | the performance fixes |
+| `src/Ledger/` | the render savings |
+| `src/Temporal/`, `src/Upscaling.cs` | the upscaler |
+| `src/Metal/` | switches the game to the Metal library, and back if it fails |
+| `src/InputFix.cs`, `src/CursorFix.cs`, `src/ShortcutGuard.cs`, `src/QuitSignal.cs` | input, macOS shortcuts, safe quit |
+| `src/ModUpdates.cs`, `src/RosettaNotice.cs`, `src/UpscaleHint.cs` | chat messages |
+| `src/Settings.cs`, `src/SettingsDialog.cs` | settings and the Ctrl+F9 dialog |
+| `vsmetal/` | the Metal library |
+| `art/`, `docs/` | icon and mockup scripts; images |
 
 ## Status
 
-Beta. Tested on one Mac: 16" MacBook Pro (M4 Pro), macOS 27, Vintage Story 1.22.7, built-in display; 0.10.1 also tested with a 33-mod pack. Reports from other Macs, external displays and scaled resolutions are very welcome: please include your Mac model, macOS version, display setup, and the `[MacEssentials]` lines from `VintagestoryData/Logs/client-main.log` plus `VintagestoryData/MacDisplay/boot.log`.
+Tested on one Mac: 16" MacBook Pro (M4 Pro), macOS 27, built-in display, with game 1.22.7 and 1.22.8. Metal and upscaling were tested in sessions of up to 30 minutes, with up to 37 mods. Reports from other Macs, external displays and scaled resolutions are very welcome: please include your Mac model, macOS version, display setup, and the `[MacEssentials]` lines from `VintagestoryData/Logs/client-main.log` plus `VintagestoryData/MacDisplay/boot.log`.
 
-Not affiliated with Anego Studios. Vintage Story is a trademark of its owners.
+## Generative AI disclosure
+
+This mod's code was written largely with generative AI (Anthropic's Claude, through Claude Code), directed, reviewed and play-tested by me. The mod icon was also generated by a script written with AI. The mod adds no AI-made textures, models, sounds or text to the game, and it runs no AI: the upscaler is ordinary shader code.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The release also contains third-party code: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Not affiliated with Anego Studios. Vintage Story is a trademark of its owners.

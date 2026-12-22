@@ -97,6 +97,7 @@ namespace MacDisplay
         /// <summary>Called every rendered frame on the main thread.</summary>
         public static void Tick()
         {
+            UpscaleHint.Tick(); // the one-time low-frame-rate suggestion (cheap unless a window of play is due)
             if (Initialized) { try { CheckScreen(); } catch (Exception e) { Log("CheckScreen: " + e.Message); nextScreenCheck = long.MaxValue; } }
             if (deferred.Count == 0) return;
             List<Action> due = null;
@@ -148,6 +149,7 @@ namespace MacDisplay
             bool changed = want != HiDpi || (want && Math.Abs(Backing - backing) > 0.01);
             HiDpi = want;
             Backing = want ? (float)backing : 1f;
+            Metal.MetalSwitch.OnScale(HiDpi); // under Metal, framebuffer 0's density is the backend's
             if (changed)
             {
                 Log($"Retina rendering {(HiDpi ? "on" : "off")} (backing {backing}x, framebuffer {Window.FramebufferSize})");
@@ -286,6 +288,7 @@ namespace MacDisplay
             long now = Environment.TickCount64;
             if (now < nextScreenCheck || NSWindow == IntPtr.Zero) return;
             nextScreenCheck = now + 500;
+            Display.Poll(); // the refresh rate of the window's display (Display.RefreshHz)
             // compare what matters, not the NSScreen object (macOS hands out new ones for the same display)
             string scr = $"{ScreenFrame} {Objc.Double(NSScreen, "backingScaleFactor")} {NotchInsetPt}";
             if (scr == lastScreen) return;

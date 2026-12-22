@@ -43,7 +43,24 @@ namespace MacDisplay
 
         public static bool BootFileMatches(byte[] boot)
         {
-            try { return File.Exists(HookPath) && File.ReadAllBytes(HookPath).AsSpan().SequenceEqual(boot); }
+            // compared in 64 KB pieces (same answer) instead of reading the whole 7 MB file into a new array
+            // on the main thread at every world load: that array lands on the large-object heap and counts towards
+            // the next full (gen2) collection
+            try
+            {
+                var fi = new FileInfo(HookPath);
+                if (!fi.Exists || fi.Length != boot.Length) return false;
+                using var f = new FileStream(HookPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+                var buf = new byte[65536];
+                int at = 0;
+                while (at < boot.Length)
+                {
+                    int n = f.Read(buf, 0, Math.Min(buf.Length, boot.Length - at));
+                    if (n <= 0 || !buf.AsSpan(0, n).SequenceEqual(boot.AsSpan(at, n))) return false;
+                    at += n;
+                }
+                return f.Read(buf, 0, 1) == 0;
+            }
             catch { return false; }
         }
 
@@ -81,6 +98,8 @@ namespace MacDisplay
             if (!File.Exists(dest)) File.Copy(path, dest);
         }
 
+        internal static void WriteAtomicText(string path, string text) => WriteAtomic(path, text);
+
         static void WriteAtomic(string path, string text)
         {
             string tmp = path + ".macdisplay-tmp";
@@ -100,6 +119,13 @@ namespace MacDisplay
             catch (Exception e) { Core.Log("lsregister failed: " + e.Message); }
         }
 
+        /// <summary>Chat lines are VTML. A bare '>' (the old "System Settings > Privacy & Security > ...") is a markup
+        /// error that blanks the whole chat history, so the hint has none (a bare &, as in "Privacy & Security", is fine: checked in game).</summary>
+        public const string AppManagementHint = "Allow it in System Settings, under Privacy & Security, then App Management, and try again.";
+
+        /// <summary>Text from an exception, safe inside a chat line (no markup characters).</summary>
+        internal static string ChatSafe(string t) => (t ?? "").Replace("<", "(").Replace(">", ")").Replace("&", "and");
+
         public static string Install(byte[] boot)
         {
             if (boot == null || boot.Length == 0) return "The mod's boot layer is missing from the mod file.";
@@ -114,16 +140,16 @@ namespace MacDisplay
                 SetPlistHiDpi(true);
                 Reregister();
                 Core.Log("Boot layer installed into " + AppDir);
-                return "Boot layer installed. Quit and restart Vintage Story to turn on Retina rendering and the startup window fixes.";
+                return "Boot layer installed. Restart the game to start it (Retina rendering, the Metal renderer and shorter garbage-collector pauses need it).";
             }
             catch (UnauthorizedAccessException e)
             {
-                return "macOS blocked writing to the game folder (" + e.Message + "). Allow it under System Settings → Privacy & Security → App Management, then try again.";
+                return "macOS blocked writing to the game folder (" + ChatSafe(e.Message) + "). " + AppManagementHint;
             }
             catch (Exception e)
             {
                 Core.Log("Install failed: " + e);
-                return "Install failed: " + e.Message;
+                return "Couldn't install the boot layer: " + ChatSafe(e.Message);
             }
         }
 
@@ -131,17 +157,28 @@ namespace MacDisplay
         {
             try
             {
+                GcConfig.Apply(false); // the GC change goes with the boot layer (byte for byte when nothing else changed)
                 WriteHooks(ReadHooks().Where(h => h != HookPath).ToArray());
+                // the game's own file byte for byte when what is left equals the backup taken at install
+                try
+                {
+                    string orig = Path.Combine(BackupDir, Path.GetFileName(RuntimeConfig) + ".orig");
+                    if (File.Exists(orig) && JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(orig)), JsonNode.Parse(File.ReadAllText(RuntimeConfig))))
+                        WriteAtomic(RuntimeConfig, File.ReadAllText(orig));
+                }
+                catch (Exception e) { Core.Log("Uninstall: byte-exact restore skipped: " + e.Message); }
                 SetPlistHiDpi(false);
                 Reregister();
-                // The DLL stays until the next start (it's loaded now); an unreferenced file is harmless.
+                // the DLL goes too, so the app folder is the game's own again (macOS keeps a loaded file's contents
+                // for the running process after it is deleted); if that fails, an unreferenced file is harmless.
+                try { if (File.Exists(HookPath)) File.Delete(HookPath); } catch (Exception e) { Core.Log("Uninstall: boot file left in place: " + e.Message); }
                 Core.Log("Boot layer removed from " + AppDir);
                 return "Boot layer removed. Restart Vintage Story to go back to the game's normal startup.";
             }
             catch (Exception e)
             {
                 Core.Log("Uninstall failed: " + e);
-                return "Removing the boot layer failed: " + e.Message;
+                return "Couldn't remove the boot layer: " + ChatSafe(e.Message);
             }
         }
     }

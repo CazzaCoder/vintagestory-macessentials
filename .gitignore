@@ -5,3 +5,13 @@ boot/obj/
 dist/
 .DS_Store
 *.user
+# written by build.sh
+/metal/
+/gen/
+# Metal library: build output, and glslang and SPIRV-Cross as fetched by vsmetal/third_party/build.sh
+/vsmetal/build/
+/vsmetal/translator/build/
+/vsmetal/third_party/*/
+!/vsmetal/third_party/licenses/
+# kept locally only
+/rollback-*/

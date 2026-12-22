@@ -5,5 +5,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/**/*.cs" />
+    <EmbeddedResource Include="../src/Metal/apple-gl-strings.txt" LogicalName="apple-gl-strings.txt" />
+    <!-- Metal renderer (experimental): the ad-hoc-signed arm64 libvsmetal.dylib and its SHA-256, staged by build.sh.
+         Only the boot copy carries them (it unpacks the dylib at start-up); the mod DLL carries them inside the boot DLL. -->
+    <EmbeddedResource Include="../metal/libvsmetal.dylib" LogicalName="vsmetal.dylib" Condition="Exists('../metal/libvsmetal.dylib')" />
+    <EmbeddedResource Include="../metal/libvsmetal.sha256" LogicalName="vsmetal.sha256" Condition="Exists('../metal/libvsmetal.sha256')" />
+    <EmbeddedResource Include="../src/Temporal/Shaders/*.vsh;../src/Temporal/Shaders/*.fsh;../gen/*.fsh" LogicalName="mefx/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

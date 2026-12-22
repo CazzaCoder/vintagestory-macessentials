@@ -62,7 +62,7 @@ namespace MacDisplay
         // ------------------------------------------------------------------ chunk pools
         static bool UpdateMeshPrefix(MeshRef modelRef, MeshData data)
         {
-            if (!Core.S.FastChunkUploads || modelRef is not VAO vao || vao.Persistent || !poolMeshes.TryGetValue(modelRef, out _)) return true;
+            if (!Fixes.ChunkUploads || modelRef is not VAO vao || vao.Persistent || !poolMeshes.TryGetValue(modelRef, out _)) return true;
             try
             {
                 if (data.xyz != null) Put(vao.xyzVboId, data.XyzOffset, data.xyz, data.XyzCount);
@@ -84,7 +84,7 @@ namespace MacDisplay
             catch (Exception e)
             {
                 Core.Log("Chunk upload speed-up failed, back to the game's own uploads: " + e.Message);
-                Core.S.FastChunkUploads = false;
+                Fixes.MarkBroken("chunkup", e.Message); // this session only; the saved choice is kept
                 return true;
             }
         }
@@ -108,7 +108,7 @@ namespace MacDisplay
         // ------------------------------------------------------------------ uniform buffers
         static bool UboUpdatePrefix(UBO __instance, object data, int offset, int size)
         {
-            if (!Core.S.FastUniformUploads) return true;
+            if (!Fixes.UniformUploads) return true;
             try
             {
                 int total = __instance.Size;
@@ -132,7 +132,7 @@ namespace MacDisplay
             catch (Exception e)
             {
                 Core.Log("Uniform upload speed-up failed, back to the game's own uploads: " + e.Message);
-                Core.S.FastUniformUploads = false;
+                Fixes.MarkBroken("uboup", e.Message); // this session only; the saved choice is kept
                 return true;
             }
         }
