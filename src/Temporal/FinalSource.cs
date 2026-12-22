@@ -77,23 +77,38 @@ namespace MacDisplay.Temporal
         /// <summary>The overlay shader: the template with each "//@game start | last" line replaced by the game's own code,
         /// taken from the final program's source as the game loaded it. That code belongs to the game, so the mod doesn't
         /// carry it. A block is the lines from the one with `start` to the closing brace of the first definition of `last`
-        /// after it. Null when one isn't there (missing = its name): a mod or another game version changed the shader.</summary>
+        /// after it. When a mod or another game version changed the shader and a block isn't there, missing names it and a
+        /// comment stands in for it, so Apply leaves that effect to the game. Without one of the colour grade's blocks the
+        /// grade is a stub (never run: Apply doesn't defer it then), so the vignettes can still be drawn here.
+        /// Null when there is nothing to assemble from.</summary>
         public static string Assemble(string template, string gameCode, out string missing)
         {
             missing = null;
-            string game = (gameCode ?? "").Replace("\r\n", "\n");
-            var sb = new StringBuilder();
-            foreach (string line in template.Replace("\r\n", "\n").Split('\n'))
+            if (string.IsNullOrEmpty(template) || string.IsNullOrWhiteSpace(gameCode)) return null;
+            string game = gameCode.Replace("\r\n", "\n");
+            string[] lines = template.Replace("\r\n", "\n").Split('\n');
+            bool gradeLost = false;
+            var found = new Dictionary<int, string>();
+            for (int i = 0; i < lines.Length; i++)
             {
-                if (sb.Length > 0) sb.Append('\n');
-                if (!line.StartsWith("//@game ", StringComparison.Ordinal)) { sb.Append(line); continue; }
-                string[] a = line.Substring("//@game ".Length).Split(" | ");
-                string block = a.Length == 2 ? Block(game, a[0].Trim(), a[1].Trim()) : null;
-                if (block == null) { missing = a[a.Length - 1].Trim().TrimEnd('('); return null; }
-                sb.Append(block);
+                if (!lines[i].StartsWith(GameLine, StringComparison.Ordinal)) continue;
+                string[] a = lines[i].Substring(GameLine.Length).Split(" | ");
+                found[i] = a.Length == 2 ? Block(game, a[0].Trim(), a[1].Trim()) : null;
+                if (found[i] != null) continue;
+                missing = (missing == null ? "" : missing + ", ") + a[a.Length - 1].Trim().TrimEnd('(');
+                gradeLost |= IsGrade(lines[i]);
             }
-            return sb.ToString();
+            foreach (int i in new List<int>(found.Keys))
+            {
+                if (found[i] != null && !(gradeLost && IsGrade(lines[i]))) continue;
+                found[i] = "// mefx: left to the game" + (lines[i].Contains("vec4 ColorGrade(") ? "\nvec4 ColorGrade(vec4 color) { return color; }" : "");
+            }
+            for (int i = 0; i < lines.Length; i++) if (found.TryGetValue(i, out string block)) lines[i] = block;
+            return string.Join("\n", lines);
         }
+
+        const string GameLine = "//@game ";
+        static bool IsGrade(string line) => line.Contains("hue2rgb") || line.Contains("rgb2hsl") || line.Contains("ColorGrade");
 
         static string Block(string game, string start, string last)
         {

@@ -473,6 +473,8 @@ namespace MacDisplay
                         case "hotkey": World.Api.Input.HotKeys[arg].Handler(null); break;
                         case "padding": Core.S.TopPaddingPt = int.Parse(arg); Core.RefreshSafeArea(); break;
                         case "mark": Core.Log("MARK " + arg); break;
+                case "vignette": // vignette <frost> <damage> <glitch> | vignette off
+                    Temporal.Final.DebugEffects = arg == "off" ? null : Array.ConvertAll(arg.Split(' ', StringSplitOptions.RemoveEmptyEntries), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)); break;
                         case "vsmstats": // per-window swaps under Metal (vsimgui's extra OS windows)
                             if (Metal.MetalSwitch.Active)
                             {

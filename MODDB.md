@@ -1,6 +1,6 @@
 # Mac Essentials: mod page
 
-Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdisplay`, asset 84158). Upload the release zip `macessentials_0.11.1.zip` as a new release on that page; the mod ID inside is still `macdisplay`, so the site accepts it as an update. Never upload a build made with `DEBUG_AIDS=1`.
+Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdisplay`, asset 84158). Upload the release zip `macessentials_0.11.2.zip` as a new release on that page; the mod ID inside is still `macdisplay`, so the site accepts it as an update. Never upload a build made with `DEBUG_AIDS=1`.
 
 **Page settings to change:**
 - **Name:** Mac Essentials
@@ -10,6 +10,14 @@ Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdispl
 - **Logo:** `docs/logo-480.png` (480x480, the new icon; upload it as a screenshot, then pick it as the logo).
 - **Screenshots** (in this order): `docs/before-after.png`; `docs/settings-performance.png`; from the release images: `3-advanced-performance-fixes.png`, `4-waterfall-before-after.png`, `5-native-vs-balanced-upscaling.png`; then `docs/screenshot-retina.jpg`.
 - **Source link:** https://github.com/CazzaCoder/vintagestory-macessentials
+
+**Release changelog for 0.11.2:**
+> - **Upscaling stays on when another mod changes the game's final shader** (a mod that removes the frost or damage
+>   vignette, for example). The game draws the changed effect itself, and the log names what was changed. In 0.11.1,
+>   upscaling was unavailable with such a mod.
+>
+> Nothing else changed. Your settings are kept. Mac Essentials updates its boot layer when you load a world and asks for
+> one restart.
 
 **Release changelog for 0.11.1:**
 > **Faster, and smoother.** All on an M4 Pro at native 3456x2234, view distance 256:

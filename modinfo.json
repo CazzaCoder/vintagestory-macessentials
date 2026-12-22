@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "macdisplay",
   "name": "Mac Essentials",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Mac fixes for Vintage Story on Apple Silicon: fullscreen, notch, Retina, faster rendering, smoother frame times, optional upscaling and an experimental Metal renderer. Inactive on other systems.",
   "authors": [
     "_Cazza_"

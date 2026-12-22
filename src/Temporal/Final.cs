@@ -45,7 +45,7 @@ namespace MacDisplay.Temporal
         static Harmony harmony;
         static string overlayTemplate;
 
-        /// <summary>Why upscaling can't run with this game's (or a mod's) final shader; null when it can. Decided each time
+        /// <summary>Why upscaling can't run (the game's final shader can't be read); null when it can. Decided each time
         /// that shader is loaded with upscaling on. While set, Temporal.Active is false: the game renders as without it.</summary>
         public static string Unavailable { get; private set; }
         /// <summary>Unavailable changed while shaders were loading; Temporal reloads them at the next frame.</summary>
@@ -185,14 +185,21 @@ namespace MacDisplay.Temporal
             try
             {
                 var fs = __0.FragmentShader;
-                if (fs?.Code == null) { sourceNote = "final has no fragment code"; return; }
-                string overlay = FinalSource.Assemble(overlayTemplate, fs.Code, out string missing);
+                if (fs?.Code == null) { sourceNote = "final has no fragment code"; SetUnavailable("the game's final shader could not be read"); return; }
+                string overlayCode = fs.Code;
 #if DEBUG_AIDS
-                if (Environment.GetEnvironmentVariable("MACESS_FAIL_OVERLAY") == "1") { overlay = null; missing = "test"; }
-                if (overlay != null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Dir(Core.DataPath), "overlay-assembled.fsh"), overlay); // test aid
+                // test aid: MACESS_FAIL_OVERLAY=1: nothing to assemble from; another value: that name is changed all through
+                // the game's shader, as if a mod had rewritten that block
+                string fail = Environment.GetEnvironmentVariable("MACESS_FAIL_OVERLAY");
+                if (fail == "1") overlayCode = null; else if (!string.IsNullOrEmpty(fail)) overlayCode = fs.Code = fs.Code.Replace(fail, "changed_");
 #endif
-                SetUnavailable(overlay != null ? null : "this game version or a mod changed the game's final shader (\"" + missing + "\" not found)");
+                string overlay = FinalSource.Assemble(overlayTemplate, overlayCode, out string missing);
+#if DEBUG_AIDS
+                if (overlay != null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Dir(Core.DataPath), "overlay-assembled.fsh"), overlay);
+#endif
+                SetUnavailable(overlay != null ? null : "the game's final shader could not be read");
                 if (overlay == null) { edit = null; editOriginalCode = null; return; }
+                if (missing != null) Core.Log("Upscaling: the game's final shader was changed by a mod or a game update (not found: " + missing + "); the game draws that effect itself");
                 FinalOverlay.Source = overlay;
                 var r = FinalSource.Apply(fs.Code, overlay);
                 sourceNote = r.Note;
@@ -278,9 +285,17 @@ namespace MacDisplay.Temporal
 
         struct Saved { public bool Set; public DefaultShaderUniforms U; public float Frost, Damage, Glitch; public int Pid; public bool ReadGrade; }
 
+#if DEBUG_AIDS
+        /// <summary>Test aid (script step "vignette"): frost, damage and glitch strengths to draw instead of the game's.</summary>
+        public static float[] DebugEffects;
+#endif
+
         static void FinalPrefix(ClientPlatformWindows __instance, out Saved __state)
         {
             __state = default;
+#if DEBUG_AIDS
+            if (DebugEffects is float[] fx) { var du = __instance.ShaderUniforms; du.FrostVignetting = fx[0]; du.DamageVignetting = fx[1]; du.GlitchStrength = fx[2]; }
+#endif
             bool fxaaOff = fxaaClearedThisFrame;
             fxaaClearedThisFrame = false;
             pending = false;
