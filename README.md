@@ -83,7 +83,7 @@ You need an Apple silicon Mac with:
 
 - Vintage Story 1.22.7 or 1.22.8 (Apple silicon build);
 - the .NET SDK 8 or later, and the .NET 10 runtime, whose assemblies the build references;
-- Python 3, and for the Metal library the Xcode command line tools, CMake and git.
+- Python 3 (it reads the version from `modinfo.json`), and for the Metal library the Xcode command line tools, CMake and git.
 
 ```bash
 vsmetal/third_party/build.sh   # once: downloads and builds glslang and SPIRV-Cross
@@ -100,7 +100,11 @@ To skip the Metal renderer, run only `NO_METAL=1 ./build.sh`. Other settings are
 | `NetRuntime` | `/usr/local/share/dotnet/shared/Microsoft.NETCore.App/10.0.7` |
 | `METAL_DYLIB` | `vsmetal/build/libvsmetal.dylib` |
 
-The upscaler's overlay pass uses a few functions of the game's own final shader. They aren't in this repository: `tools/overlay_shader.py` reads them from the game at `VSPath`.
+The upscaler's overlay pass uses a few functions of the game's own final shader. They are in neither this repository nor the release: `src/Temporal/Shaders/mefx-overlay.fsh` only names them, and the mod reads them from the game's loaded shader when it runs.
+
+The build doesn't depend on where the tree is: no local path ends up in the files, and with the same tools, game version and Metal library `./build.sh` gives the same zip, byte for byte. Rebuilding the Metal library can give a file that differs slightly although its code is the same, because the linker sometimes orders its call stubs differently. Set `METAL_DYLIB` to the library from a release to compare a build with it.
+
+The zip also holds `THIRD-PARTY-NOTICES.txt`: this mod's licence, [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the full licence texts.
 
 ### Test aids
 

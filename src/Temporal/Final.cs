@@ -43,7 +43,13 @@ namespace MacDisplay.Temporal
 
         static bool patchedSource, patchedCompile, patchedPost, patchedFinal, patchedBlit, patchedShots, riftTried, riftPatched;
         static Harmony harmony;
-        static string overlaySource;
+        static string overlayTemplate;
+
+        /// <summary>Why upscaling can't run with this game's (or a mod's) final shader; null when it can. Decided each time
+        /// that shader is loaded with upscaling on. While set, Temporal.Active is false: the game renders as without it.</summary>
+        public static string Unavailable { get; private set; }
+        /// <summary>Unavailable changed while shaders were loading; Temporal reloads them at the next frame.</summary>
+        internal static bool ReloadPending;
 
         static AccessTools.FieldRef<ClientPlatformWindows, bool> RenderFxaaField, OffscreenField;
         static AccessTools.FieldRef<ClientPlatformWindows, List<FrameBufferRef>> FrameBuffersField;
@@ -112,13 +118,13 @@ namespace MacDisplay.Temporal
         internal static void Patch(Harmony h)
         {
             harmony = h;
-            if (overlaySource == null) overlaySource = Prepare.LoadShaderSource("mefx-overlay.fsh");
+            if (overlayTemplate == null) overlayTemplate = Prepare.LoadShaderSource("mefx-overlay.fsh");
             Type p = typeof(ClientPlatformWindows);
             RenderFxaaField ??= AccessTools.FieldRefAccess<ClientPlatformWindows, bool>("RenderFXAA");
             OffscreenField ??= AccessTools.FieldRefAccess<ClientPlatformWindows, bool>("OffscreenBuffer");
             FrameBuffersField ??= AccessTools.FieldRefAccess<ClientPlatformWindows, List<FrameBufferRef>>("frameBuffers");
 
-            if (overlaySource == null) Core.Log("Temporal: mefx-overlay.fsh is missing from the build; the game's final pass is left as it is");
+            if (overlayTemplate == null) Core.Log("Temporal: mefx-overlay.fsh is missing from the build; the game's final pass is left as it is");
             else
             {
                 patchedSource = patchedSource || TryPatch(AccessTools.Method(typeof(ShaderRegistry), "registerDefaultShaderCodePrefixes"), postfix: nameof(SourcePostfix));
@@ -175,12 +181,20 @@ namespace MacDisplay.Temporal
         // includes expanded and PrefixCode its defines; ShaderProgram.Compile() follows (loadRegisteredShaderPrograms).
         static void SourcePostfix(ShaderProgram __0)
         {
-            if (!Temporal.Active || __0 == null || __0.PassName != "final") return;
+            if (!Temporal.Wanted || __0 == null || __0.PassName != "final") return;
             try
             {
                 var fs = __0.FragmentShader;
                 if (fs?.Code == null) { sourceNote = "final has no fragment code"; return; }
-                var r = FinalSource.Apply(fs.Code, overlaySource);
+                string overlay = FinalSource.Assemble(overlayTemplate, fs.Code, out string missing);
+#if DEBUG_AIDS
+                if (Environment.GetEnvironmentVariable("MACESS_FAIL_OVERLAY") == "1") { overlay = null; missing = "test"; }
+                if (overlay != null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Dir(Core.DataPath), "overlay-assembled.fsh"), overlay); // test aid
+#endif
+                SetUnavailable(overlay != null ? null : "this game version or a mod changed the game's final shader (\"" + missing + "\" not found)");
+                if (overlay == null) { edit = null; editOriginalCode = null; return; }
+                FinalOverlay.Source = overlay;
+                var r = FinalSource.Apply(fs.Code, overlay);
                 sourceNote = r.Note;
                 editedProgram.SetTarget(__0);
                 edit = r;
@@ -189,6 +203,14 @@ namespace MacDisplay.Temporal
                 splitPid = 0; gradePid = 0;
             }
             catch (Exception e) { sourceNote = "edit failed: " + e.Message; edit = null; }
+        }
+
+        static void SetUnavailable(string why)
+        {
+            if (why == Unavailable) return;
+            Unavailable = why;
+            ReloadPending = true; // the shaders loaded before this one were made for the other case
+            Core.Log(why == null ? "Upscaling is available again" : "Upscaling unavailable: " + why);
         }
 
         static void CompilePostfix(ShaderProgram __instance, ref bool __result)

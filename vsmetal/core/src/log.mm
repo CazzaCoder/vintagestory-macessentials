@@ -157,8 +157,8 @@ extern "C" void vsm_unknown_called(uint32_t index) {
     if (sUnknownSeen.empty()) sUnknownSeen.resize(sUnknownCount);
     if (index < (uint32_t)sUnknownCount && !sUnknownSeen[index]) {
         sUnknownSeen[index] = true;
-        logf(LOG_ERROR, "%s was called but is outside the inventory of GL functions this backend implements "
-                        "(phase0/inventory/gl-calls.csv); the call did nothing and returned 0", sUnknownNames[index]);
+        logf(LOG_ERROR, "%s was called but is outside the inventory of GL functions this backend implements"
+                        "; the call did nothing and returned 0", sUnknownNames[index]);
     }
     setError(GL_INVALID_OPERATION);
 }

@@ -38,19 +38,19 @@ vec2 texCoord;                  // final.vsh's texCoord at this pixel's centre (
 layout(location = 0) out vec4 outColor;
 
 // mefx-verbatim-begin colorutil.ash hue2rgb, hsl2rgb
-//@game shaderincludes/colorutil.ash 22 59 9e2030baeb041feb
+//@game float hue2rgb( | vec3 hsl2rgb(vec3 hsl)
 // mefx-verbatim-end
 
 // mefx-verbatim-begin colorutil.ash rgb2hsl
-//@game shaderincludes/colorutil.ash 65 103 5f437dcad65560ca
+//@game vec3 rgb2hsl( | vec3 rgb2hsl(
 // mefx-verbatim-end
 
 // mefx-verbatim-begin noise3d.ash gnoise(vec3)
-//@game shaderincludes/noise3d.ash 132 176 fa83bb289c9cc1e5
+//@game const vec3 vn1 | float gnoise( in vec3 p )
 // mefx-verbatim-end
 
 // mefx-verbatim-begin final.fsh ColorGrade
-//@game shaders/final.fsh 37 99 3321b20d1957ef43
+//@game float SmoothStep( | vec4 ColorGrade(
 // mefx-verbatim-end
 
 void main(void)
@@ -67,7 +67,7 @@ void main(void)
 	}
 
 // mefx-verbatim-begin final.fsh vignettes
-//@game shaders/final.fsh 152 196 9cc242294b13e924
+//@game // Vignetting | if (damageVignetting > 0)
 // mefx-verbatim-end
 
 	outColor.a=1;

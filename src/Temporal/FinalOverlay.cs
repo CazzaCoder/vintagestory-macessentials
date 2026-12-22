@@ -38,6 +38,14 @@ namespace MacDisplay.Temporal
         /// <summary>Why the pass is unavailable (null when it is, or has not been tried).</summary>
         public static string Failure => failure;
 
+        static string source;
+        /// <summary>The assembled shader (FinalSource.Assemble). Another text than before drops the program (GL thread).</summary>
+        public static string Source
+        {
+            get => source;
+            set { if (source == value) return; if (source != null) Dispose(); source = value; }
+        }
+
         /// <summary>Compiles the program the first time (render thread). False if it can't be used.</summary>
         public static bool EnsureProgram()
         {
@@ -46,7 +54,7 @@ namespace MacDisplay.Temporal
             tried = true;
             try
             {
-                program = Prepare.CompileProgram("mefx-fullscreen.vsh", "mefx-overlay.fsh", out string log);
+                program = Prepare.CompileProgramText("mefx-fullscreen.vsh", "mefx-overlay.fsh", source, null, out string log);
                 if (program == 0) { failure = log ?? "the overlay shader did not compile"; return false; }
                 int L(string n) => GL.GetUniformLocation(program, n);
                 uScene = L("mefx_scene"); uDefer = L("mefx_deferGrade"); uInvFrame = L("invFrameSize");

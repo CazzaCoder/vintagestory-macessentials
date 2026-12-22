@@ -1,6 +1,6 @@
 # Mac Essentials: mod page
 
-Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdisplay`, asset 84158). Upload the release zip `macessentials_0.11.0.zip` as a new release on that page; the mod ID inside is still `macdisplay`, so the site accepts it as an update. Never upload a build made with `DEBUG_AIDS=1`.
+Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdisplay`, asset 84158). Upload the release zip `macessentials_0.11.1.zip` as a new release on that page; the mod ID inside is still `macdisplay`, so the site accepts it as an update. Never upload a build made with `DEBUG_AIDS=1`.
 
 **Page settings to change:**
 - **Name:** Mac Essentials
@@ -11,7 +11,7 @@ Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdispl
 - **Screenshots** (in this order): `docs/before-after.png`; `docs/settings-performance.png`; from the release images: `3-advanced-performance-fixes.png`, `4-waterfall-before-after.png`, `5-native-vs-balanced-upscaling.png`; then `docs/screenshot-retina.jpg`.
 - **Source link:** https://github.com/CazzaCoder/vintagestory-macessentials
 
-**Release changelog for 0.11.0:**
+**Release changelog for 0.11.1:**
 > **Faster, and smoother.** All on an M4 Pro at native 3456x2234, view distance 256:
 >
 > - **Performance fixes, on by default:** eight render savings that draw the same picture with less GPU work, on top
@@ -42,6 +42,8 @@ Paste-ready text for the existing page on mods.vintagestory.at (mod ID `macdispl
 >   says so and how to get the Apple silicon build (Mac Essentials stays off there).
 >
 > With everything switched off the mod behaves exactly like 0.10.2.
+>
+> 0.11.0 was withdrawn and rebuilt: the file is the same mod without build paths, with third-party notices included.
 
 ---
 

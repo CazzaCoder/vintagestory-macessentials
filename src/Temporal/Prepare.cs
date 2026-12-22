@@ -730,8 +730,14 @@ namespace MacDisplay.Temporal
         /// <summary>As above, with lines (for example "#define X 1") inserted after the fragment shader's #version line.</summary>
         public static int CompileProgram(string vsName, string fsName, string fragmentDefines, out string log)
         {
+            return CompileProgramText(vsName, fsName, LoadShaderSource(fsName), fragmentDefines, out log);
+        }
+
+        /// <summary>As above, with the fragment shader's text given (fsName is only its name in messages).</summary>
+        public static int CompileProgramText(string vsName, string fsName, string fsSrc, string fragmentDefines, out string log)
+        {
             log = null;
-            string vsSrc = LoadShaderSource(vsName), fsSrc = LoadShaderSource(fsName);
+            string vsSrc = LoadShaderSource(vsName);
             if (vsSrc == null) { log = "missing shader " + Mefx.ShaderResourcePrefix + vsName; return 0; }
             if (fsSrc == null) { log = "missing shader " + Mefx.ShaderResourcePrefix + fsName; return 0; }
             if (!string.IsNullOrEmpty(fragmentDefines)) fsSrc = InsertAfterVersion(fsSrc, fragmentDefines);

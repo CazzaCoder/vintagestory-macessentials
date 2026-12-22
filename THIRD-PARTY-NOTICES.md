@@ -25,4 +25,4 @@ The upscaler's sharpening pass (`src/Temporal/Shaders/mefx-taau-rcas.fsh`) follo
 
 ## Vintage Story
 
-Vintage Story, its code, shaders and art belong to Anego Studios and are not covered by this repository's licence. This repository contains no game files. The mod edits some of the game's shaders in memory, and to do so it quotes the lines it looks for. The upscaler's overlay pass uses a few functions of the game's final shader: `build.sh` reads them from the installed game.
+Vintage Story, its code, shaders and art belong to Anego Studios and are not covered by this repository's licence. This repository and the release contain no game files. The mod edits some of the game's shaders in memory, and to do so it quotes the lines it looks for. The upscaler's overlay pass uses a few functions of the game's final shader: it reads them from the installed game when its shaders are loaded.

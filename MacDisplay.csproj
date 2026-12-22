@@ -6,7 +6,7 @@
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="boot/bin/MacDisplay.Boot.dll" LogicalName="MacDisplay.Boot.dll" />
-    <!-- temporal upscaling: GLSL for Mac Essentials' own passes (gen/: written by build.sh) -->
-    <EmbeddedResource Include="src/Temporal/Shaders/*.vsh;src/Temporal/Shaders/*.fsh;gen/*.fsh" LogicalName="mefx/%(Filename)%(Extension)" />
+    <!-- temporal upscaling: GLSL for Mac Essentials' own passes -->
+    <EmbeddedResource Include="src/Temporal/Shaders/*.vsh;src/Temporal/Shaders/*.fsh" LogicalName="mefx/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

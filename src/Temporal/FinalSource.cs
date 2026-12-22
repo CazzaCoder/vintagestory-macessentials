@@ -74,6 +74,51 @@ namespace MacDisplay.Temporal
             return blocks;
         }
 
+        /// <summary>The overlay shader: the template with each "//@game start | last" line replaced by the game's own code,
+        /// taken from the final program's source as the game loaded it. That code belongs to the game, so the mod doesn't
+        /// carry it. A block is the lines from the one with `start` to the closing brace of the first definition of `last`
+        /// after it. Null when one isn't there (missing = its name): a mod or another game version changed the shader.</summary>
+        public static string Assemble(string template, string gameCode, out string missing)
+        {
+            missing = null;
+            string game = (gameCode ?? "").Replace("\r\n", "\n");
+            var sb = new StringBuilder();
+            foreach (string line in template.Replace("\r\n", "\n").Split('\n'))
+            {
+                if (sb.Length > 0) sb.Append('\n');
+                if (!line.StartsWith("//@game ", StringComparison.Ordinal)) { sb.Append(line); continue; }
+                string[] a = line.Substring("//@game ".Length).Split(" | ");
+                string block = a.Length == 2 ? Block(game, a[0].Trim(), a[1].Trim()) : null;
+                if (block == null) { missing = a[a.Length - 1].Trim().TrimEnd('('); return null; }
+                sb.Append(block);
+            }
+            return sb.ToString();
+        }
+
+        static string Block(string game, string start, string last)
+        {
+            int s = game.IndexOf(start, StringComparison.Ordinal);
+            int l = s < 0 ? -1 : game.IndexOf(last, s, StringComparison.Ordinal);
+            int i = l < 0 ? -1 : game.IndexOf('{', l);
+            if (i < 0) return null;
+            int depth = 0;
+            for (; i < game.Length; i++)
+            {
+                if (game[i] == '/' && i + 1 < game.Length && game[i + 1] == '/')
+                {
+                    i = game.IndexOf('\n', i); // braces in a comment don't count
+                    if (i < 0) return null;
+                }
+                else if (game[i] == '{') depth++;
+                else if (game[i] == '}' && --depth == 0)
+                {
+                    int from = game.LastIndexOf('\n', s) + 1, to = game.IndexOf('\n', i);
+                    return game.Substring(from, (to < 0 ? game.Length : to) - from);
+                }
+            }
+            return null;
+        }
+
         /// <summary>Whitespace runs to one space, trimmed (CRLF game files against an LF copy, indentation).</summary>
         public static string Normalize(string s)
         {
@@ -90,7 +135,7 @@ namespace MacDisplay.Temporal
         }
 
         /// <summary>Edits the game's final fragment code (includes already expanded, as ShaderRegistry leaves it in
-        /// Shader.Code before compiling). overlaySource is mefx-overlay.fsh. Never throws.</summary>
+        /// Shader.Code before compiling). overlaySource is what Assemble made. Never throws.</summary>
         public static Result Apply(string code, string overlaySource)
         {
             var r = new Result { Code = code };

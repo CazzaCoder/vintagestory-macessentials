@@ -69,6 +69,10 @@ namespace MacDisplay
         static bool inResize, waitingForShaders;
         static string bootLog;
 
+        /// <summary>Tells builds of the same version apart in bug reports: the start of this DLL's module id, which the
+        /// compiler makes from its content (Deterministic in Directory.Build.props).</summary>
+        public static string BuildId => typeof(Core).Module.ModuleVersionId.ToString("N").Substring(0, 8);
+
         // ---------------------------------------------------------------- logging
         public static void Log(string msg)
         {

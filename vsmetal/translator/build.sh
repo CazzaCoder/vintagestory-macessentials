@@ -7,7 +7,7 @@ OUT="$HERE/build"
 mkdir -p "$OUT/obj"
 # Hidden visibility: linked into libvsmetal.dylib, none of the translator's symbols may be exported (they could clash
 # with another copy of glslang or SPIRV-Cross in the game process). Static linking is unaffected.
-CXXFLAGS=(-std=c++17 -O2 -g -arch arm64 -mmacosx-version-min=14.0 -fvisibility=hidden -fvisibility-inlines-hidden
+CXXFLAGS=(-std=c++17 -O2 "-ffile-prefix-map=$(dirname "$HERE")=vsmetal" -arch arm64 -mmacosx-version-min=14.0 -fvisibility=hidden -fvisibility-inlines-hidden
           -Wall -Wextra -Wno-unused-parameter "-I$TP/include" "-I$HERE/include")
 pids=()
 for f in compile link program spv_scan varying_pack; do

@@ -10,6 +10,13 @@
       <ImplicitUsings>disable</ImplicitUsings>
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <Version>1.0.0</Version>
+      <!-- the same DLL wherever the tree is checked out, and no local paths in it -->
+      <Deterministic>true</Deterministic>
+      <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+      <DebugType>portable</DebugType>
+      <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+      <EnableSourceLink>false</EnableSourceLink>
+      <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
       <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
       <GenerateDependencyFile>false</GenerateDependencyFile>
       <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

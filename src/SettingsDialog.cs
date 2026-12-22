@@ -673,6 +673,7 @@ namespace MacDisplay
         {
             var S = Core.S;
             if (!S.TemporalUpscale) return "Off. When on, the game draws fewer pixels and the mod rebuilds a full-size picture from several frames: a higher frame rate, with distant detail a little softer.";
+            if (Temporal.Final.Unavailable is string un) return "Unavailable: " + un + ".";
             var fb = Core.Window?.FramebufferSize ?? default;
             float sc = Temporal.DynamicRes.EffectiveScale;
             string now = Temporal.DynamicRes.NativeNow ? $"Auto: native now ({fb.X} x {fb.Y}, the upscaler steps aside; it comes back if the frame rate drops)."
@@ -743,6 +744,7 @@ namespace MacDisplay
             string up = Upscaling.Label(Upscaling.Mode);
             if (Upscaling.Mode == Upscaling.Auto && Temporal.DynamicRes.DynamicOn && Temporal.Temporal.Active) // UX (06): where Auto is now
                 up = Temporal.DynamicRes.NativeNow ? "Auto: native" : $"Auto: {Temporal.DynamicRes.EffectiveScale * 100:0}%";
+            if (Core.S.TemporalUpscale && Temporal.Final.Unavailable != null) up = "unavailable";
             string line2 = $"Performance fixes: {Fixes.Summary()}   |   Upscaling: {up}";
             if (Core.RetinaBlockedReason != null && Core.S.Retina) line2 += "   |   Retina is off: " + Core.RetinaBlockedReason;
             return line1 + "\n" + line2;
@@ -752,6 +754,6 @@ namespace MacDisplay
         public static string ChatStatus() =>
             $"{Metal.MetalSwitch.StatusLine()}; Metal switch: {Metal.MetalSwitch.SwitchStatus()}\n" +
             $"Upscaling: {Upscaling.Label(Upscaling.Mode)}; Performance fixes: {Fixes.Summary()}; Display: {Display.RefreshHz} Hz\n" +
-            "Settings: Ctrl+F9.";
+            $"Build {Core.BuildId}. Settings: Ctrl+F9.";
     }
 }

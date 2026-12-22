@@ -143,7 +143,7 @@ namespace MacDisplay
                 int failed = Patches.ApplyCore();
                 if (failed > 0) Core.BlockRetina(failed + " of the game's window methods couldn't be adjusted");
                 Core.Initialized = true;
-                Core.Log("Boot layer active (" + typeof(Boot).Assembly.GetName().Version + ", game " + Core.GameVersion + ")");
+                Core.Log("Boot layer active (" + typeof(Boot).Assembly.GetName().Version + ", build " + Core.BuildId + ", game " + Core.GameVersion + ")");
             }
             catch (Exception e)
             {

@@ -16,8 +16,8 @@ CXX="xcrun clang++"
 # -fno-c++-static-destructors : the game's exit() runs on its signal thread while the main thread is
 # still rendering; static destructors of vsm::g and the module tables would free them under it. Nothing needs them.
 FLAGS=(-arch arm64 -mmacosx-version-min=14.0 -std=c++20 -fobjc-arc -fno-exceptions -fno-rtti -fvisibility=hidden
-       -fvisibility-inlines-hidden -fno-c++-static-destructors -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations -g
-       -I. -Iinclude -Icore -Icore/gen)
+       -fvisibility-inlines-hidden -fno-c++-static-destructors -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations
+       "-ffile-prefix-map=$PWD=vsmetal" -I. -Iinclude -Icore -Icore/gen)
 if [ "$MODE" = debug ]; then FLAGS+=(-O0 -DVSM_DEBUG=1); else FLAGS+=(-O2); fi
 
 # Third-party translator libraries, linked only when module M4 asks for them (it creates m4_shaders/LINK_SHADERS).
@@ -54,7 +54,7 @@ for p in "${pids[@]:-}"; do [ -z "$p" ] || wait "$p"; done
 EXPORTS="$OUT/exported_symbols.txt"
 { echo "_vsm_gl*"; echo "_vsr_backend"; sed -n 's/^VSM_EXPORT[^(]*[ *]\(vsm_[a-z_0-9]*\)(.*/_\1/p' include/vsmetal.h; } > "$EXPORTS"
 $CXX -arch arm64 -mmacosx-version-min=14.0 -dynamiclib -o "$OUT/libvsmetal.dylib" "${objs[@]}" "${LIBS[@]}" \
-    -install_name @rpath/libvsmetal.dylib -Wl,-dead_strip -Wl,-exported_symbols_list,"$EXPORTS"
+    -install_name @rpath/libvsmetal.dylib -Wl,-dead_strip -Wl,-S -Wl,-exported_symbols_list,"$EXPORTS"
 echo "built $OUT/libvsmetal.dylib ($(nm -gU "$OUT/libvsmetal.dylib" | grep -c ' T _vsm_gl') GL entry points, $(nm -gU "$OUT/libvsmetal.dylib" | grep -c ' T ') exported functions)"
 
 if [ "$MODE" = test ]; then

@@ -41,7 +41,7 @@ namespace MacDisplay
             FarseerCull.TryApply(Patches.H); // mods are loaded by now; does nothing without Farseer
             api.Event.LevelFinalize += () =>
             {
-                Core.Log("In world: " + Core.Describe());
+                Core.Log("In world: build " + Core.BuildId + ", " + Core.Describe());
                 DebugCapture.Request(3000, "world");
                 string bootLine = KeepBootLayer(out bool bootJustInstalled); // may install it (BootAuto)
                 // next start; see GcConfig (only with the boot layer installed). not said after an install just now,

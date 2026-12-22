@@ -86,6 +86,12 @@ namespace MacDisplay
         /// <summary>The player picked a mode (dialog, the suggestion's link). Applies now; returns a line for chat.</summary>
         public static string Set(string mode)
         {
+            string said = SetMode(mode);
+            return mode != Off && Final.Unavailable is string why ? "Upscaling is unavailable: " + why + "." : said;
+        }
+
+        static string SetMode(string mode)
+        {
             var s = Core.S;
             if (mode == Off)
             {

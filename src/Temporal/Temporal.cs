@@ -28,7 +28,10 @@ namespace MacDisplay.Temporal
         /// <summary>The feature's patches are in (switched on at least once this session).</summary>
         public static bool Patched => patched;
 
-        public static bool Active => patched && (abSide == 0 ? Core.S.TemporalUpscale : abSide == 2);
+        public static bool Active => Wanted && Final.Unavailable == null;
+
+        /// <summary>Switched on, whether or not it can run (Final.Unavailable).</summary>
+        internal static bool Wanted => patched && (abSide == 0 ? Core.S.TemporalUpscale : abSide == 2);
 
         /// <summary>The scale the upscaler renders at: the game's Resolution setting, or what dynamic resolution holds
         /// (DynamicRes.cs; the player's setting itself is never changed by it).</summary>
@@ -224,6 +227,12 @@ namespace MacDisplay.Temporal
         // ------------------------------------------------------------ frame lifecycle
         static void MainRenderLoopPrefix()
         {
+            if (Final.ReloadPending && World.Api != null)
+            {
+                Final.ReloadPending = false;
+                if (!Active) { DynamicRes.OnFeatureOff(); Upscaler.Shutdown(); Prepare.Dispose(); Try("FinalOverlay", FinalOverlay.Dispose); }
+                ReloadForFeature(Active ? "available again" : "unavailable");
+            }
             if (!Active) return;
             try
             {
